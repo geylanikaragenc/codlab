@@ -32,6 +32,8 @@
     users: sv('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.6-5.5 6.5-5.5s5.5 2 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.8.8 3 2.5 3.5 5.2"/>'),
     lock: sv('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
     check: sv('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
+    chev: sv('<path d="M6 9l6 6 6-6"/>'),
+    plus: sv('<path d="M12 5v14M5 12h14"/>'),
     star: sf('<path d="M12 2.5l2.9 6 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.5l1.3-6.6L2.5 9.3l6.6-.8z"/>'),
     play: sf('<path d="M7 4.5v15l13-7.5z"/>'),
     table: sv('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/>'),
@@ -45,7 +47,13 @@
     bug: sv('<rect x="7" y="8" width="10" height="12" rx="5"/><path d="M12 8v12M7 12H3M21 12h-4M7 17l-3 2M17 17l3 2M8.5 8 7 5M15.5 8 17 5"/>'),
     scale: sv('<path d="M12 3v18M7 21h10M4 7h16"/><path d="M4 7l-2.5 6a3 3 0 0 0 5 0L4 7zM20 7l-2.5 6a3 3 0 0 0 5 0L20 7z"/>'),
     key: sv('<circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l2 2M14 9l2 2"/>'),
-    shield: sv('<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>'),
+    refresh: sv('<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>'),
+    save: sv('<path d="M5 3h11l3 3v15H5z"/><path d="M8 3v5h7V3M8 21v-7h8v7"/>'),
+    gloss: sv('<path d="M4 19V5a2 2 0 0 1 2-2h12v14H6a2 2 0 0 0-2 2zm0 0a2 2 0 0 0 2 2h12"/><path d="M9 7h6M9 10.5h4"/>'),
+    share: sv('<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/>'),
+    bell: sv('<path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>'),
+    speaker: sv('<path d="M11 5L6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>'),
+        shield: sv('<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>'),
     trophy: sv('<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H4.5a3 3 0 0 0 3.5 4M16 6h3.5a3 3 0 0 1-3.5 4M12 13v4M8 21h8M9.5 17h5"/>'),
     target: sv('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/>'),
     chest: sv('<rect x="3" y="9" width="18" height="11" rx="2"/><path d="M3 13h18M5 9V7a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v2"/><rect x="10" y="11.5" width="4" height="3.5" rx="1"/>'),
@@ -137,10 +145,111 @@
     accN: { none: 'Yok', glasses: 'Gözlük', round: 'Yuvarlak gözlük', shades: 'Güneş gözlüğü', headset: 'Kulaklık', cap: 'Şapka', mask: 'Maske' },
     faceN: { smile: 'Gülümseme', grin: 'Kahkaha', calm: 'Sakin', wink: 'Göz kırpma' }
   };
-  U.defaultAvatar = () => ({ bg: 0, skin: 1, hair: 'short', hairC: 0, acc: 'none', face: 'smile', outfit: 'tshirt', beard: 'none' });
-  let avid = 0;
+  /* v3: 3B "oyuncak" avatar. Seçenek kataloğu src/avatar3d.src.js içindeki OPTS ile birebir aynı tutulur. */
+  U.AV3 = {
+    bg: ['#7c5cff', '#22d3ee', '#ff7a45', '#ffd43b', '#4d8dff', '#f472b6', '#34d399', '#1f2433'],
+    skin: ['#ffe3cc', '#f5c7a1', '#dea877', '#b07548', '#7a4a2b'],
+    hair: ['none', 'short', 'side', 'long', 'bun', 'curly', 'buzz', 'spiky', 'ponytail', 'mohawk'],
+    hairC: ['#1f1b24', '#5a3a22', '#c9893d', '#ece4cf', '#d0442e', '#7c5cff', '#2b6cff', '#ff7ab6'],
+    eyeC: ['#3b2a1e', '#2d6cdf', '#2fa36b', '#8a5a2b', '#6a6f7d', '#8b5cf6'],
+    eyes: ['round', 'happy', 'sleepy', 'big'],
+    brows: ['soft', 'bold', 'raised', 'focused'],
+    face: ['smile', 'grin', 'calm', 'wink', 'oh'],
+    beard: ['none', 'stubble', 'full'],
+    outfit: ['tshirt', 'hoodie', 'sweater', 'suit', 'coat', 'cardigan', 'uniform'],
+    outfitC: ['#7c5cff', '#22d3ee', '#ff7a45', '#ffd43b', '#34d399', '#f472b6', '#2a3042', '#eef0f6'],
+    acc: ['none', 'glasses', 'round', 'shades', 'headset', 'mask'],
+    hat: ['none', 'cap', 'beanie', 'hood', 'crown'],
+    N: {
+      hair: { none: 'Yok', short: 'Kısa', side: 'Yana taralı', long: 'Uzun', bun: 'Topuz', curly: 'Kıvırcık', buzz: 'Çok kısa', spiky: 'Dikenli', ponytail: 'At kuyruğu', mohawk: 'Mohikan' },
+      eyes: { round: 'Yuvarlak', happy: 'Mutlu', sleepy: 'Uykulu', big: 'İri' },
+      brows: { soft: 'Yumuşak', bold: 'Kalın', raised: 'Kalkık', focused: 'Odaklı' },
+      face: { smile: 'Gülümseme', grin: 'Kahkaha', calm: 'Sakin', wink: 'Göz kırpma', oh: 'Şaşkın' },
+      beard: { none: 'Yok', stubble: 'Kirli sakal', full: 'Sakal' },
+      outfit: { tshirt: 'Tişört', hoodie: 'Kapüşonlu', sweater: 'Kazak', suit: 'Takım', coat: 'Önlük', cardigan: 'Hırka', uniform: 'Üniforma' },
+      acc: { none: 'Yok', glasses: 'Gözlük', round: 'Yuvarlak gözlük', shades: 'Güneş gözlüğü', headset: 'Kulaklık', mask: 'Maske' },
+      hat: { none: 'Yok', cap: 'Şapka', beanie: 'Bere', hood: 'Kapüşon', crown: 'Taç' }
+    }
+  };
+  U.defaultAvatar = () => ({ v: 3, bg: 0, skin: 1, hair: 'short', hairC: 0, eyeC: 0, eyes: 'round', brows: 'soft', face: 'smile', beard: 'none', outfit: 'tshirt', outfitC: 0, acc: 'none', hat: 'none' });
+  // Eski (v2) kayıtları yeni şemaya taşır; bilinmeyen değerler varsayılana döner
+  U.avNorm = function (a) {
+    a = Object.assign({}, a || {}); const V = U.AV3;
+    if (a.acc === 'cap') { a.hat = 'cap'; a.acc = 'none'; }
+    if (a.hair === 'hood') { a.hat = 'hood'; a.hair = 'short'; }
+    const o = Object.assign(U.defaultAvatar(), a);
+    Object.keys(U.defaultAvatar()).forEach(k => { if (k === 'v') return; if (typeof U.defaultAvatar()[k] === 'number') o[k] = Math.max(0, Math.min(V[k].length - 1, +o[k] || 0)); else if (!V[k].includes(o[k])) o[k] = U.defaultAvatar()[k]; });
+    o.v = 3; return o;
+  };
+  const AVK = ['skin', 'hair', 'hairC', 'eyeC', 'eyes', 'brows', 'face', 'beard', 'outfit', 'outfitC', 'acc', 'hat'];
+  const avKey = (a, px) => { const n = U.avNorm(a); return AVK.map(k => n[k]).join('|') + '@' + px; };
+  const BUCK = [64, 96, 128, 192, 256, 384, 512];
+  const pxFor = (size) => { const want = Math.min(512, Math.ceil(size * Math.min(3, window.devicePixelRatio || 1))); return BUCK.find(b => b >= want) || 512; };
+  // Kendi avatarın açılışta SVG'den 3B'ye "zıplamasın": son çizilen birkaç görüntü cihazda saklanır
+  const LSK = 'codlab_av3img';
+  let lsMem = null;
+  const lsAll = () => { if (lsMem) return lsMem; try { lsMem = JSON.parse(localStorage.getItem(LSK) || '{}') || {}; } catch (e) { lsMem = {}; } return lsMem; };
+  const lsGet = (k) => { const m = lsAll(); return m[k] ? m[k].u : null; };
+  const lsPut = (k, u, mine) => { if (!mine || !u || u.length > 90000) return; const m = lsAll(); m[k] = { u, t: Date.now() }; const ks = Object.keys(m).sort((x, y) => m[y].t - m[x].t); ks.slice(6).forEach(x => delete m[x]); try { localStorage.setItem(LSK, JSON.stringify(m)); } catch (e) { } };
+  let loading3d = null;
+  U.load3d = function () {
+    if (window.A3D) return Promise.resolve(true);
+    if (!loading3d) loading3d = new Promise((res) => { const sc = document.createElement('script'); sc.src = 'vendor/quatro3d.js'; sc.onload = () => res(!!window.A3D); sc.onerror = () => res(false); document.head.appendChild(sc); });
+    return loading3d;
+  };
+  U.has3d = () => !!(window.A3D && window.A3D.supported());
+  let upT = 0;
+  const upgrade = () => {
+    if (!window.A3D) { U.load3d().then(ok => ok && schedule()); return; }
+    if (!A3D.supported()) return;
+    document.querySelectorAll('.av3:not(.rdy)').forEach(el => {
+      el.classList.add('rdy'); let a; try { a = JSON.parse(decodeURIComponent(el.dataset.av)); } catch (e) { return; }
+      const px = +el.dataset.px || 128, mine = el.dataset.mine === '1';
+      A3D.snapshot(U.avNorm(a), px).then(u => { if (!u) return; lsPut(avKey(a, px), u, mine); const img = new Image(); img.alt = ''; img.decoding = 'async'; img.src = u; el.replaceChildren(img); });
+    });
+  };
+  const schedule = () => { if (upT) return; upT = setTimeout(() => { upT = 0; upgrade(); }, 30); };
+  document.addEventListener('a3d-ready', schedule);
+  U.avatarMine = null; // app.js kendi avatar anahtarını buraya yazar (yalnızca o cihazda saklanır)
   U.avatar = function (a, size) {
-    a = Object.assign(U.defaultAvatar(), a || {}); size = size || 48; const id = 'av' + (++avid);
+    size = size || 48; const n = U.avNorm(a); const px = pxFor(size); const k = avKey(n, px);
+    const bg = U.AV3.bg[n.bg] || U.AV3.bg[0];
+    const src = (window.A3D && A3D.peek(n, px)) || lsGet(k);
+    const mine = U.avatarMine && U.avatarMine === avKey(n, 0) ? '1' : '0';
+    if (!src) schedule();
+    return `<span class="avatar av3${src ? ' rdy' : ''}" style="width:${size}px;height:${size}px;--avbg:${bg}" data-av="${encodeURIComponent(JSON.stringify(n))}" data-px="${px}" data-mine="${mine}" aria-hidden="true">${src ? `<img src="${src}" alt="">` : avatarSVG(n, size)}</span>`;
+  };
+  U.avKey0 = (a) => avKey(a, 0);
+  /* Canlı 3B avatar: sürükleyerek döndürülür, dokununca el sallar, göz kırpar. WebGL yoksa durağan görüntü kalır. */
+  U.avatarLive = function (el, a, size, opts) {
+    opts = opts || {}; let api = null, cur = U.avNorm(a), dead = false;
+    el.classList.add('av3live'); if (opts.full) el.classList.add('full');
+    // Klavye: oklar döndürür, Enter/Boşluk el sallatır; ekran okuyucu için kısa tarif
+    el.tabIndex = 0; el.setAttribute('role', 'img'); if (opts.label) el.setAttribute('aria-label', opts.label);
+    el.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); api && api.rotate && api.rotate(e.key === 'ArrowLeft' ? -.5 : .5); } else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); api && api.wave(); } }); el.style.setProperty('--avbg', U.AV3.bg[cur.bg] || U.AV3.bg[0]);
+    el.innerHTML = opts.full ? '' : U.avatar(cur, size);
+    U.load3d().then(() => {
+      if (dead || !el.isConnected || !U.has3d()) { if (!dead && opts.full && !el.innerHTML) el.innerHTML = U.avatar(cur, size); return; }
+      api = A3D.mount(el, cur, { size, full: !!opts.full, interactive: opts.interactive !== false, wave: opts.wave });
+      if (!api && !el.innerHTML) el.innerHTML = U.avatar(cur, size);
+    });
+    if (opts.full) setTimeout(() => { if (!api && !dead && !el.innerHTML.trim()) el.innerHTML = U.avatar(cur, size); }, 1500);
+    return {
+      update(na) { cur = U.avNorm(na); el.style.setProperty('--avbg', U.AV3.bg[cur.bg] || U.AV3.bg[0]); if (api) api.update(cur); else if (!opts.full || el.querySelector('.av3')) el.innerHTML = U.avatar(cur, size); },
+      wave() { api && api.wave(); },
+      rotate(d) { api && api.rotate && api.rotate(d); },
+      destroy() { dead = true; api && api.destroy(); }
+    };
+  };
+  let avid = 0;
+  function avatarSVG(a, size) {
+    a = Object.assign({}, a || {}); if (a.hat === 'cap') a.acc = 'cap'; if (a.hat === 'hood') a.hair = 'hood';
+    if (!U.AV.hair.includes(a.hair)) a.hair = a.hair === 'ponytail' ? 'long' : 'short';
+    if (!U.AV.face.includes(a.face)) a.face = 'smile';
+    if (!U.AV.outfit.includes(a.outfit)) a.outfit = 'hoodie';
+    if (!U.AV.acc.includes(a.acc)) a.acc = 'none';
+    a.hairC = Math.min(a.hairC | 0, U.AV.hairC.length - 1);
+    a = Object.assign({ bg: 0, skin: 1, hair: 'short', hairC: 0, acc: 'none', face: 'smile', outfit: 'tshirt', beard: 'none' }, a); size = size || 48; const id = 'av' + (++avid);
     const AV = U.AV, bg = AV.bg[a.bg] || AV.bg[0], sk = AV.skin[a.skin] || AV.skin[1], hc = AV.hairC[a.hairC] || AV.hairC[0];
     const hood = a.hair === 'hood', cap = a.acc === 'cap' && !hood, mask = a.acc === 'mask', headset = a.acc === 'headset';
     let hairBack = '', hairFront = '';
@@ -188,7 +297,8 @@
       <ellipse cx="31.8" cy="48.5" rx="3.3" ry="4.6" fill="${sk}"/><ellipse cx="68.2" cy="48.5" rx="3.3" ry="4.6" fill="${sk}"/>
       <ellipse cx="50" cy="47" rx="18.5" ry="20.5" fill="${sk}"/><ellipse cx="50" cy="47" rx="18.5" ry="20.5" fill="url(#${id}s)"/>
       ${beard}${hairFront}${brows}${eyes}<circle cx="39" cy="54.5" r="2.8" fill="#ff8fa3" opacity="${mask ? 0 : .32}"/><circle cx="61" cy="54.5" r="2.8" fill="#ff8fa3" opacity="${mask ? 0 : .32}"/>${mouth}${accFace}${accTop}</g></svg>`;
-  };
+  }
+  U.avatarSVG = avatarSVG;
 
   U.host = function (w, size) { if (!w || !w.host || typeof w.host === 'string') return U.mascot('happy', size); return U.avatar(w.host.avatar, size); };
   /* Konfeti: kare piksel ve çizgi parçaları */

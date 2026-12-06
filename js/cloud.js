@@ -43,6 +43,8 @@
     if (/Email not confirmed/i.test(m)) return T('E-postanı henüz onaylamadın. Gelen kutunu kontrol et.');
     if (/rate limit|too many/i.test(m)) return T('Çok fazla deneme yapıldı. Biraz bekleyip tekrar dene.');
     if (/username_taken|duplicate key/i.test(m)) return T('Bu kullanıcı adı alınmış.');
+    if (/bad_name/i.test(m)) return T('Bu ad kullanılamaz. Kullanım koşullarına uygun başka bir ad seç.');
+    if (/not_enough_xp/i.test(m)) return T('Sertifika kodu için bu dilde en az 300 XP gerekiyor.');
     if (/could not find the function|does not exist/i.test(m)) return T('Lig sunucusu henüz hazır değil.');
     return m;
   };
@@ -89,7 +91,7 @@
   const isTrackCheck = (e) => e && e.code === '23514' && /track/i.test((e.message || '') + (e.details || ''));
   function profileRow() {
     const P = A().P, S = A().S;
-    return { username: P.username, display_name: String(P.name || '').slice(0, 30), avatar: P.avatar || {}, goal: P.goal ? String(P.goal).slice(0, 20) : null, lang: ['tr', 'en', 'de'].includes(P.set && P.set.lang) ? P.set.lang : 'tr', main_track: (S && S.track) || 'sql' };
+    return { username: P.username, display_name: String(P.name || '').slice(0, 30), avatar: P.avatar || {}, is_public: !(P.set && P.set.publicProfile === false), lang: ['tr', 'en', 'de'].includes(P.set && P.set.lang) ? P.set.lang : 'tr', main_track: (S && S.track) || 'sql' };
   }
   async function ensureProfile() {
     const c = C.client;
@@ -114,6 +116,36 @@
   };
   C.setMainTrack = function () { if (C.user) C.pushProfile().catch(() => { }); };
 
+  /* ---------- Günlük hatırlatma bildirimi (Web Push; yalnızca hesaplı kullanıcı, açıkça izin verirse) ---------- */
+  const b64u = (s) => { const p = '='.repeat((4 - s.length % 4) % 4); const b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+  C.pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  C.enablePush = async function (remind) {
+    if (!C.user) throw new Error(T('Bildirim için hesapla giriş yapmalısın.'));
+    if (!C.pushSupported()) throw new Error(T('Bu cihaz bildirimleri desteklemiyor.'));
+    const perm = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+    if (perm !== 'granted') throw new Error(T('Bildirim izni verilmedi. İstersen telefonunun ayarlarından açabilirsin.'));
+    const { data: key, error: ke } = await C.client.rpc('push_public_key'); if (ke || !key) throw new Error(T('Bildirim sunucusu henüz hazır değil.'));
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(key) });
+    const j = sub.toJSON(); const [hh, mm] = String(remind || '20:00').split(':').map(Number);
+    const { error } = await C.client.rpc('save_push_sub', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_remind_min: (hh || 0) * 60 + (mm || 0), p_tz_offset: -new Date().getTimezoneOffset(), p_lang: (A().P.set && A().P.set.lang) || 'tr' });
+    if (error) throw error; return true;
+  };
+  C.disablePush = async function () {
+    try { const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription(); if (sub) { if (C.user) await C.client.rpc('delete_push_sub', { p_endpoint: sub.endpoint }); await sub.unsubscribe(); } } catch (e) { }
+  };
+  /* ---------- Hata kaydı: yalnızca hata metni, sürüm ve ekran adı gönderilir (kimlik yok) ---------- */
+  let errSent = 0;
+  C.reportError = function (msg, stack, view) {
+    if (!C.available() || errSent >= 5 || !navigator.onLine) return; errSent++;
+    try { anonClient().from('client_errors').insert({ app_version: G.APP_VERSION || '', view: String(view || '').slice(0, 40), msg: String(msg || '').slice(0, 500), stack: String(stack || '').slice(0, 2000), platform: (/Android/.test(navigator.userAgent) ? 'android' : /iPhone|iPad/.test(navigator.userAgent) ? 'ios' : 'web') + (matchMedia('(display-mode: standalone)').matches ? '-app' : '') }).then(() => { }, () => { }); } catch (e) { }
+  };
+  /* ---------- Sertifika doğrulama kodu ---------- */
+  C.certCode = async function (track) {
+    if (!C.user) throw new Error(T('Sertifika kodu için hesapla giriş yapmalısın.'));
+    await C.flushXp(); const { data, error } = await C.client.rpc('issue_certificate', { p_track: track }); if (error) throw error; return data;
+  };
   /* ---------- XP (sunucu tek seferde en fazla 60 XP, 3 sn aralık, günde 1500 XP kabul eder) ---------- */
   C.queueXp = function (n, track) {
     const S = A().S; if (!S) return; S.cloudXpQ = S.cloudXpQ || []; S.cloudXpQ.push([n, track || 'sql']); A().save(); C.flushXp();
@@ -206,15 +238,33 @@
         body.innerHTML = `<div class="lg-head" style="--c:${tier[1]}"><div class="lg-badge">${IC.trophy}</div><div><b>${esc(T(tier[0] + ' Ligi'))}</b><small>Hafta bitimine ${countdown()} · ${size} kişi</small></div></div>
           <div class="lg-list">${data.map((r, i) => { const zone = i < 7 && r.xp > 0 && r.tier < 5 ? 'up' : (size >= 10 && i >= size - 5 && r.tier > 0) ? 'down' : ''; return `${i === 7 ? '<div class="lg-sep up">Yükselme hattı</div>' : ''}${size >= 10 && i === size - 5 ? '<div class="lg-sep down">Düşme hattı</div>' : ''}${C.isBlocked(r.user_id) ? `<div class="lg-row ${zone}" style="cursor:default;opacity:.6"><span class="pos">${r.pos}</span>${UI.avatar(UI.defaultAvatar(), 40)}<span class="nm"><b>${esc(T('Engellenen kullanıcı'))}</b><small>&nbsp;</small></span><span class="xp">${r.xp} XP</span></div>` : `<button class="lg-row ${r.is_me ? 'me' : ''} ${zone}" data-u="${esc(r.username)}" data-id="${esc(r.user_id)}" type="button"><span class="pos">${r.pos}</span>${UI.avatar(r.avatar, 40)}<span class="nm"><b>${esc(r.display_name)}</b><small>@${esc(r.username)}</small></span><span class="xp">${r.xp} XP</span></button>`}`; }).join('')}</div>
           <p class="sub" style="font-size:12px;margin-top:12px">Lig XP’si sunucuda hesaplanır; günlük en fazla 1500 XP sayılır.</p>`;
+        if (size < 5) {
+          // Grup küçükken kendinle yarış: bu hafta ve geçen hafta (pazartesiden başlayarak)
+          const S2 = A().S, dA = A().daysAgo, dow = (new Date().getDay() + 6) % 7; let now = 0, prev = 0;
+          for (let k = 0; k <= dow; k++) now += S2.xpLog[dA(k)] || 0;
+          for (let k = dow + 1; k <= dow + 7; k++) prev += S2.xpLog[dA(k)] || 0;
+          const mx = Math.max(now, prev, 1);
+          const yc = h(`<div class="card you-vs"><b>${esc(T('Grubun henüz küçük: kendinle yarış'))}</b><p class="sub" style="margin:4px 0 10px">${esc(T('Bu haftayı geçen haftaki senden ileri taşı.'))}</p>
+            <div class="yv-row"><span>${esc(T('Geçen hafta'))}</span><div class="q-bar"><i style="width:${prev / mx * 100}%;background:var(--mute)"></i></div><b>${prev}</b></div>
+            <div class="yv-row"><span>${esc(T('Bu hafta'))}</span><div class="q-bar"><i style="width:${now / mx * 100}%"></i></div><b>${now}</b></div>
+            <p class="sub" style="margin:8px 0 0;font-size:13px">${esc(now > prev ? T('Geçen haftaki seni geçtin!') : T('Geçen haftaki seni geçmeye {n} XP kaldı.').replace('{n}', prev - now + 1))}</p></div>`);
+          body.prepend(yc);
+        }
       } else if (leagueTab === 'friends') {
-        let { data, error } = await rpc2('friends_week', {}, 'friends_board', {}); if (error) throw error; data = data.filter(r => !C.isBlocked(r.user_id));
+        let { data, error } = await C.client.rpc('friends_week'); if (error) throw error; data = data.filter(r => !C.isBlocked(r.user_id));
         body.innerHTML = data.length <= 1 ? `<div class="card empty">${UI.mascot('think', 90)}<h3>Henüz kimseyi takip etmiyorsun</h3><p class="sub">“Kişi bul” sekmesinden kullanıcı adıyla arkadaşlarını ekle.</p></div>` : `<div class="lg-list">${data.map((r, i) => `<button class="lg-row ${r.is_me ? 'me' : ''}" data-u="${esc(r.username)}" data-id="${esc(r.user_id)}" type="button"><span class="pos">${i + 1}</span>${UI.avatar(r.avatar, 40)}<span class="nm"><b>${esc(r.display_name)}</b><small>@${esc(r.username)}${r.streak !== undefined ? ' · ' + T('seri') + ' ' + r.streak : ''}</small></span><span class="xp">${r.week_xp} XP</span></button>`).join('')}</div>`;
         const fl = await C.client.rpc('my_follow_lists');
         if (!fl.error) { const ers = fl.data.filter(x => x.kind === 'followers' && !C.isBlocked(x.id)); body.appendChild(h(`<div><div class="sec-title">Seni takip edenler · ${ers.length}</div><div class="lg-list">${ers.map(r => `<button class="lg-row" data-u="${esc(r.username)}" data-id="${esc(r.id)}" type="button">${UI.avatar(r.avatar, 36)}<span class="nm"><b>${esc(r.display_name)}</b><small>@${esc(r.username)}</small></span><span class="xp">${r.xp} XP</span></button>`).join('') || '<p class="sub">Henüz yok.</p>'}</div></div>`)); }
       } else {
         body.innerHTML = `<input class="search fq" placeholder="Kullanıcı adı ya da isim (en az 2 harf)" autocapitalize="off" spellcheck="false" aria-label="Kişi ara"><div class="lg-list fr" style="margin-top:12px"></div>`;
         let t = null;
-        $('.fq', body).addEventListener('input', (e) => { clearTimeout(t); const q = e.target.value.trim(); t = setTimeout(async () => { if (q.length < 2) { $('.fr', body).innerHTML = ''; return; } const { data, error } = await rpc2('find_people', { p_query: q }, 'search_profiles', { p_query: q }); if (error) { $('.fr', body).innerHTML = `<p class="sub">${esc(C.errText(error))}</p>`; return; } const list = data.filter(r => !C.isBlocked(r.id)); $('.fr', body).innerHTML = list.length ? list.map(r => `<button class="lg-row" data-u="${esc(r.username)}" data-id="${esc(r.id)}" type="button">${UI.avatar(r.avatar, 40)}<span class="nm"><b>${esc(r.display_name)}</b><small>@${esc(r.username)} · ${esc(T(TIERS[r.league_tier || 0][0]))}</small></span><span class="xp">${(r.is_following ?? r.i_follow) ? T('Takipte') : r.xp + ' XP'}</span></button>`).join('') : `<p class="sub">${T('Kimse bulunamadı.')}</p>`; }, 350); });
+        $('.fq', body).addEventListener('input', (e) => { clearTimeout(t); const q = e.target.value.trim(); t = setTimeout(async () => { if (q.length < 2) { $('.fr', body).innerHTML = ''; return; } const { data, error } = await C.client.rpc('find_people', { p_query: q }); if (error) { $('.fr', body).innerHTML = `<p class="sub">${esc(C.errText(error))}</p>`; return; } const list = data.filter(r => !C.isBlocked(r.id)); $('.fr', body).innerHTML = list.length ? list.map(r => `<button class="lg-row" data-u="${esc(r.username)}" data-id="${esc(r.id)}" type="button">${UI.avatar(r.avatar, 40)}<span class="nm"><b>${esc(r.display_name)}</b><small>@${esc(r.username)} · ${esc(T(TIERS[r.league_tier || 0][0]))}</small></span><span class="xp">${(r.is_following ?? r.i_follow) ? T('Takipte') : r.xp + ' XP'}</span></button>`).join('') : `<p class="sub">${T('Kimse bulunamadı.')}</p>`; }, 350); });
+      }
+      const AP = A().P;
+      if (leagueTab !== 'league' && AP && AP.set && !AP.set.safetyOk) {
+        // Google Play: sosyal özelliklerden önce internette güvenlik hatırlatması
+        const sc = h(`<div class="card safety"><b>${IC.shield || ''} İnternette güvende kal</b><ul><li>Gerçek adını, okulunu, adresini ya da telefonunu kimseyle paylaşma.</li><li>${esc(T('Seni rahatsız eden birini profilinden engelle ya da bildir.'))}</li><li>Codlab'da mesajlaşma yoktur; seni başka bir uygulamaya çağıran olursa bir büyüğüne söyle.</li></ul><button class="btn small ok-safe" type="button">Anladım</button></div>`);
+        body.prepend(sc); $('.ok-safe', sc).addEventListener('click', () => { AP.set.safetyOk = true; A().save(); sc.remove(); });
       }
       body.addEventListener('click', (e) => { const b = e.target.closest('.lg-row'); if (b && b.dataset.u) C.profileSheet(b.dataset.u, b.dataset.id); });
     } catch (e) { body.innerHTML = `<div class="card empty">${UI.mascot('sad', 80)}<p class="sub">${esc(C.errText(e))}</p><button class="btn small ghost rt" type="button">Tekrar dene</button></div>`; $('.rt', body).addEventListener('click', () => A().go('league')); }
