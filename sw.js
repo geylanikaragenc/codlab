@@ -1,5 +1,5 @@
 /* Çevrimdışı çalışma: tüm dosyalar önbelleğe alınır. Sürüm değişince eski önbellek silinir. */
-const V = 'codlab-2.2.0';
+const V = 'codlab-2.2.1';
 const FILES = ['./', 'index.html', 'gizlilik.html', 'kosullar.html', 'lisanslar.html', 'css/app.css', 'manifest.webmanifest',
   'vendor/sql-wasm.js', 'vendor/sql-wasm.wasm', 'vendor/supabase.js', 'vendor/skulpt.min.js', 'vendor/skulpt-stdlib.js', 'vendor/quatro3d.js',
   'js/codlab.min.js', 'js/codeworker.js', 'js/csharp.js', 'js/pyworker.js', 'js/worker.js', 'js/hrdb.js', 'js/oracle.js', 'js/engine.js', 'js/worlds.js', 'js/labs.js',
@@ -8,7 +8,8 @@ const FILES = ['./', 'index.html', 'gizlilik.html', 'kosullar.html', 'lisanslar.
   'fonts/jetbrains-mono-latin-400-normal.woff2', 'fonts/jetbrains-mono-latin-600-normal.woff2', 'fonts/jetbrains-mono-latin-ext-400-normal.woff2', 'fonts/jetbrains-mono-latin-ext-600-normal.woff2',
   'icons/icon-192.png', 'icons/icon-512.png'];
 // Yeni sürüm hemen devreye girmez: ilk kurulumda doğrudan, güncellemede kullanıcı "Yenile" deyince geçer.
-self.addEventListener('install', (e) => { e.waitUntil(caches.open(V).then((c) => c.addAll(FILES)).then(() => self.registration.active ? null : self.skipWaiting())); });
+self.addEventListener('install', (e) => { e.waitUntil(caches.open(V).then((c) => c.addAll(FILES)).then(() => caches.keys()).then((ks) => (!self.registration.active || ks.some((k) => /^codlab-(1\.|2\.[01]\.)/.test(k))) ? self.skipWaiting() : null)); });
+// 2.1 ve öncesi 'skip' mesajını bilmez; onlardan gelen güncelleme beklemeden etkinleşir
 self.addEventListener('message', (e) => { if (e.data === 'skip') self.skipWaiting(); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== V).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {
