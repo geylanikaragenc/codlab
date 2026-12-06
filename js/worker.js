@@ -5,7 +5,7 @@ const sessions = {};
 function boot() {
   if (ready) return ready;
   ready = (async () => {
-    importScripts('hrdb.js', 'oracle.js', 'engine.js', 'worlds.js', 'labs.js');
+    importScripts('hrdb.js', 'oracle.js', 'engine.js', 'worlds.js', 'labs.js', 'labs_more.js');
     try { importScripts('../vendor/sql-wasm.js'); await SQ.init(self.initSqlJs, { locateFile: (f) => '../vendor/' + f }); }
     catch (e) { importScripts('../vendor/sql-asm.js'); await SQ.init(self.initSqlJs); }
   })();

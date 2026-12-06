@@ -1068,7 +1068,7 @@
     const key = u.lessons.flatMap(l => l.ex.filter(e => e.t === 'write' || e.t === 'code').slice(0, 1).map(e => ({ l, e })));
     const box = h(`<div><div class="gb-hero" style="--uc:${u.color || tr.color}"><small>Seviye ${ui + 1} rehberi</small><h2>${esc(LT(u.title))}</h2><p>${esc(LT(u.desc))}</p></div>
       ${cards.map(({ e }) => `<div class="gb-card"><h4>${esc(LT(e.title))}</h4><div>${LT(e.body)}</div>${e.code ? `<pre class="codeblock">${hx(e.code)}</pre>` : ''}</div>`).join('')}
-      <h4 style="margin:18px 0 8px">Örnek çözümler</h4>${key.map(({ l, e }) => `<div class="gb-card"><small class="mute">${esc(LT(l.title))}</small><p style="margin:4px 0 0">${LT(e.q)}</p><pre class="codeblock">${hx(lang === 'sql' ? UI.format(e.sol) : e.sol)}</pre></div>`).join('')}</div>`);
+      <h4 style="margin:18px 0 8px">Örnek çözümler</h4>${key.map(({ l, e }) => `<div class="gb-card"><small class="mute">${esc(LT(l.title))}</small><p style="margin:4px 0 0">${LT(e.q)}</p><pre class="codeblock">${hx(NOTE.annotate(e.sol, lang))}</pre></div>`).join('')}</div>`);
     page('Rehber', box);
   }
 
@@ -1147,6 +1147,8 @@
   const PRAISE = ['Harika!', 'Süper!', 'Tam isabet!', 'Mükemmel!', 'Aynen böyle!', 'Çok iyi!', 'Derlendi, çalıştı!', 'Kusursuz!'];
   const exLang = (L) => (L.l.langs && L.l.langs[L.cur.i]) || L.lang;
   const hlx = (code, lang) => lang === 'sql' ? hl(code) : UI.hlLang(code, lang);
+  // Doğru cevaptan sonra açılabilen, satır satır açıklamalı örnek çözüm
+  const solNote = (code, lang) => `<details class="solnote"><summary>${IC.bulb} ${esc(I18('Çözüm notu: örnek çözüm, satır satır açıklamalı'))}</summary><pre class="codeblock">${hlx(NOTE.annotate(code, lang), lang)}</pre></details>`;
   function nextEx(L) {
     setProgress(L);
     if (!L.queue.length) return finish(L);
@@ -1288,7 +1290,7 @@
     });
     $('.sb', tools).addEventListener('click', () => confirmSheet(I18('Çözüm gösterilsin mi?'), I18('Çözümü görürsen bu soru doğru sayılmaz ama yanlış da sayılmaz; tekrar etmen için sona eklenir.'), I18('Göster'), false, () => {
       L.usedHint = true; L.hints++; L.peeked = true;
-      hintBox.innerHTML = `<div class="hintbox">${IC.eye}<div><b>${esc(I18('Örnek çözüm'))}</b><pre class="codeblock">${hlx(e.sol, lang)}</pre><button class="btn small ghost use" type="button" style="margin-top:8px">${IC.copy} ${esc(I18('Editöre koy'))}</button></div></div>`;
+      hintBox.innerHTML = `<div class="hintbox">${IC.eye}<div><b>${esc(I18('Örnek çözüm'))}</b><pre class="codeblock">${hlx(NOTE.annotate(e.sol, lang), lang)}</pre><button class="btn small ghost use" type="button" style="margin-top:8px">${IC.copy} ${esc(I18('Editöre koy'))}</button></div></div>`;
       $('.use', hintBox).addEventListener('click', () => ed.set(e.sol));
     }));
     const rs = $('.rs', tools); rs && rs.addEventListener('click', () => ed.set(e.starter || ''));
@@ -1309,8 +1311,8 @@
       ok = n(L.answer) === n(e.tokens);
       if (!ok) { const c = SQ.check(L.answer.join(' '), e.sol); ok = c.ok; }
       if (!ok) { sol = e.tokens.join(' ').replace(/ ,/g, ','); msg = 'Doğru sıralama:'; }
-    } else if (e.t === 'write') { L.busy = true; L.btn.disabled = true; const c = await SQ.checkAsync(L.ed.get(), e.sol, e.world); L.busy = false; ok = c.ok; msg = SQ.whyText(c); if (!ok) sol = UI.format(e.sol); }
-    else if (e.t === 'dml') { L.busy = true; L.btn.disabled = true; const c = await SQ.checkDMLAsync(L.ed.get(), e.sol, e.verify, e.world); L.busy = false; ok = c.ok; msg = ok ? `${c.user.changes} satır etkilendi.` : (c.why === 'error' ? SQ.whyText(c) : 'Sonuç beklenenle aynı değil.'); if (!ok) sol = e.sol; }
+    } else if (e.t === 'write') { L.busy = true; L.btn.disabled = true; const c = await SQ.checkAsync(L.ed.get(), e.sol, e.world); L.busy = false; ok = c.ok; msg = SQ.whyText(c); if (!ok) sol = NOTE.annotate(e.sol, 'sql'); else extraHTML = solNote(e.sol, 'sql'); }
+    else if (e.t === 'dml') { L.busy = true; L.btn.disabled = true; const c = await SQ.checkDMLAsync(L.ed.get(), e.sol, e.verify, e.world); L.busy = false; ok = c.ok; msg = ok ? `${c.user.changes} satır etkilendi.` : (c.why === 'error' ? SQ.whyText(c) : 'Sonuç beklenenle aynı değil.'); if (!ok) sol = NOTE.annotate(e.sol, 'sql'); else extraHTML = solNote(e.sol, 'sql'); }
     else if (e.t === 'code') {
       L.busy = true; L.btn.disabled = true; L.btn.textContent = '…';
       const code = L.ed.get(); let c;
@@ -1319,6 +1321,7 @@
       ok = c.ok; msg = c.msg || '';
       if (!ok && c.run && c.run.error && L.ed.mark) L.ed.mark(errLineOf(c.run.error, lang));
       if (CON(lang)) { S.codeRuns = (S.codeRuns || 0) + 1; if (c.run) { const o = $('.l-body > div:last-child', L.ov); if (o) o.innerHTML = consoleHTML(c.run); } if (!ok && c.want !== undefined && c.run) extraHTML = `<div class="diffbox"><div><b>${esc(I18('Senin çıktın'))}</b><pre>${esc(c.run.out || '')}</pre></div><div><b>${esc(I18('Beklenen'))}</b><pre>${esc(c.want)}</pre></div></div>`; }
+      if (ok && !L.peeked && e.sol) extraHTML += solNote(e.sol, lang);
       if (ok && L.peeked) { ok = false; L.noPenalty = true; msg = I18('Çözümü gördüğün için bu soru doğru sayılmadı. Sona ekledim; bir de kendin yaz!'); L.peeked = false; L.peekRetry = true; }
     }
     S.answered++;
@@ -1391,13 +1394,14 @@
      ========================================================= */
   const LT = (x) => (x && typeof x === 'object' && !Array.isArray(x)) ? (x[SQ.lang] || x.tr) : x;
   const allLabs = () => SQ.LABS.map(l => Object.assign({ world: 'hr' }, l)).concat(SQ.WORLD_LABS);
-  const levelT = (lv) => ({ Kolay: 'Kolay', Orta: 'Orta', Zor: 'Zor' })[lv] || lv;
+  const LVORD = { Kolay: 0, Orta: 1, Zor: 2, Uzman: 3 };
+  const levelT = (lv) => ({ Kolay: 'Kolay', Orta: 'Orta', Zor: 'Zor', Uzman: 'Uzman' })[lv] || lv;
   function labText(lab) {
     const ov = SQ['LABS_' + String(SQ.lang || 'tr').toUpperCase()]; const en = SQ.lang !== 'tr' && ov && ov[lab.id];
     return {
       title: en ? en.title : LT(lab.title), story: en ? en.story : LT(lab.story),
       q: (i) => en ? en.tasks[i] : LT(lab.tasks[i].q),
-      hint: (i) => (en && en.hints && en.hints[i]) || lab.tasks[i].hint,
+      hint: (i) => (en && en.hints && en.hints[i]) || LT(lab.tasks[i].hint),
       choices: (i) => (en && en.choices && lab.tasks[i].choices) ? en.choices : lab.tasks[i].choices
     };
   }
@@ -1421,11 +1425,11 @@
     const w = h(`<div class="wrap"><div class="h1">Lablar</div><p class="sub">Gerçek senaryolar, sanal makineler. Terminalde sorgu yaz, ipuçlarını topla, cevapları gönder.</p>
       <div class="lab-sum card"><div><b>${labPoints()}</b><span>lab puanı</span></div><div><b>${solvedAll}/${labs.length}</b><span>tamamlanan lab</span></div><div><b>${labs.reduce((s, l) => s + (S.labs[l.id] || []).length, 0)}</b><span>çözülen görev</span></div></div></div>`);
     SQ.WORLDS.forEach(wd => {
-      const list = labs.filter(l => l.world === wd.id); if (!list.length) return;
+      const list = labs.filter(l => l.world === wd.id).map((l, i) => [l, i]).sort((a, b) => ((LVORD[a[0].level] ?? 9) - (LVORD[b[0].level] ?? 9)) || a[1] - b[1]).map(x => x[0]); if (!list.length) return;
       w.appendChild(h(`<div class="world-head"><span class="wh-av" style="background:${wd.color}">${UI.host(wd, 44)}</span><div><b>${esc(LT(wd.title))}</b><small>${esc(LT(wd.place))} · ${esc(LT(wd.people))}</small></div></div>`));
       list.forEach(lab => {
         const n = (S.labs[lab.id] || []).length; const tx = labText(lab);
-        const b = h(`<button class="lab-card" style="--c:${lab.color}" type="button"><div class="lab-ico">${UI.LAB_ICON[lab.id] || IC.flag}</div><div style="flex:1"><div class="lv">${esc(levelT(lab.level))} · ${lab.points} puan · ${lab.tasks.length} görev${n === lab.tasks.length ? ' · TAMAMLANDI' : n ? ` · ${n}/${lab.tasks.length}` : ''}</div><h3>${esc(tx.title)}</h3><div class="prog"><i style="width:${n / lab.tasks.length * 100}%"></i></div></div></button>`);
+        const b = h(`<button class="lab-card" style="--c:${lab.color}" type="button"><div class="lab-ico">${UI.LAB_ICON[lab.id] || ({ Kolay: IC.compass, Orta: IC.eye, Zor: IC.key, Uzman: IC.crown })[lab.level] || IC.flag}</div><div style="flex:1"><div class="lv">${esc(levelT(lab.level))} · ${lab.points} puan · ${lab.tasks.length} görev${n === lab.tasks.length ? ' · TAMAMLANDI' : n ? ` · ${n}/${lab.tasks.length}` : ''}</div><h3>${esc(tx.title)}</h3><div class="prog"><i style="width:${n / lab.tasks.length * 100}%"></i></div></div></button>`);
         b.addEventListener('click', () => openLab(lab)); w.appendChild(b);
       });
     });
@@ -1463,7 +1467,7 @@
       <button class="btn small ghost rs" type="button" style="margin-top:6px">${IC.reset} Makineyi sıfırla</button></div>`);
     const writeup = () => {
       if (solved.size !== lab.tasks.length) { $('.wu', panes.tasks).innerHTML = ''; return; }
-      $('.wu', panes.tasks).innerHTML = `<div class="card writeup"><h3 style="margin:0 0 6px">${IC.cert} Çözüm notları</h3><p class="sub" style="margin:0 0 10px">Her görevi çözen örnek sorgular. Kendi çözümünle karşılaştır.</p>${lab.tasks.map((t, i) => `<div class="wu-i"><b>Görev ${i + 1}</b>${t.ans ? `<pre class="codeblock">${hl(UI.format(t.ans))}</pre>` : t.writeup ? `<pre class="codeblock">${esc(t.writeup)}</pre>` : ''}</div>`).join('')}</div>`;
+      $('.wu', panes.tasks).innerHTML = `<div class="card writeup"><h3 style="margin:0 0 6px">${IC.cert} Çözüm notları</h3><p class="sub" style="margin:0 0 10px">Her görevi çözen örnek sorgular. Her satırın üstünde o satırın ne yaptığı yazıyor; kendi çözümünle karşılaştır.</p>${lab.tasks.map((t, i) => `<div class="wu-i"><b>Görev ${i + 1}</b>${t.ans ? `<pre class="codeblock">${hl(NOTE.annotate(t.ans, 'sql'))}</pre>` : t.writeup ? `<pre class="codeblock">${esc(t.writeup)}</pre>` : ''}</div>`).join('')}</div>`;
     };
     lab.tasks.forEach((t, i) => {
       const done = solved.has(i);
@@ -1701,7 +1705,7 @@
       <div class="sec-title">Rozetler <span class="mute" style="font:600 13px var(--mono)">${B.filter(b => b[2]).length}/${B.length}</span></div><div class="badges"></div>
       <div class="sec-title">Ayarlar</div><div class="card settings"></div>
       <div class="sec-title">Hesap ve veriler</div><div class="card data"></div>
-      <div class="sec-title">Hakkında</div><div class="card"><p style="margin:0 0 8px"><b>QuaTro Codlab</b> · sürüm 2.2.1 · QuaTro Studio</p><p class="sub" style="margin:0 0 8px">${esc(I18('Geliştiriciler'))}: <b class="notr">${esc(CREDITS)}</b></p><p class="sub" style="margin:0">Dersler ve kod çalıştırma cihazında çalışır. Hesabın; ilerleme yedeği, lig ve arkadaşlar içindir. Veritabanlarındaki kişiler ve kurumlar hayalidir.</p><p style="margin:10px 0 0;display:flex;gap:14px;flex-wrap:wrap"><a href="kosullar.html" class="link" style="min-height:0;padding:0">Kullanım koşulları</a><a href="gizlilik.html" class="link" style="min-height:0;padding:0">Gizlilik politikası</a><a href="lisanslar.html" class="link" style="min-height:0;padding:0">Açık kaynak lisansları</a></p><p class="sub" style="margin:10px 0 0;font-size:12px">SQL, Python, JavaScript, C# ve diğer adlar sahiplerinin markalarıdır; QuaTro Codlab bu kuruluşlarla bağlantılı değildir.</p></div></div>`);
+      <div class="sec-title">Hakkında</div><div class="card"><p style="margin:0 0 8px"><b>QuaTro Codlab</b> · <span>sürüm</span> <span class="notr">${esc(window.APP_VERSION || '')}</span> · QuaTro Studio</p><p class="sub" style="margin:0 0 8px">${esc(I18('Geliştiriciler'))}: <b class="notr">${esc(CREDITS)}</b></p><p class="sub" style="margin:0">Dersler ve kod çalıştırma cihazında çalışır. Hesabın; ilerleme yedeği, lig ve arkadaşlar içindir. Veritabanlarındaki kişiler ve kurumlar hayalidir.</p><p style="margin:10px 0 0;display:flex;gap:14px;flex-wrap:wrap"><a href="kosullar.html" class="link" style="min-height:0;padding:0">Kullanım koşulları</a><a href="gizlilik.html" class="link" style="min-height:0;padding:0">Gizlilik politikası</a><a href="lisanslar.html" class="link" style="min-height:0;padding:0">Açık kaynak lisansları</a></p><p class="sub" style="margin:10px 0 0;font-size:12px">SQL, Python, JavaScript, C# ve diğer adlar sahiplerinin markalarıdır; QuaTro Codlab bu kuruluşlarla bağlantılı değildir.</p></div></div>`);
     v.appendChild(w);
     UI.avatarLive($('.pav3', w), P.avatar, 120, { wave: true, label: avDesc(P.avatar) });
     $('.pav-ed', w).addEventListener('click', () => editProfile(true));
@@ -1880,7 +1884,7 @@
   // Diğer modüller (bulut, lig) için dışa açılan yardımcılar
   window.APP = {
     get S() { return S; }, get P() { return P; }, h, $, $$, esc, IC, sheet, page, toast, go, VIEWS, save, saveAcc, addGems, celebrate, confirmSheet, sndOk, sndBad, sndTap, sndWin,
-    levelInfo, rank, daysAgo, closeTop, closeAll, renderTop, streakNow, get tab() { return tab; }, LT: (x) => LT(x), I18, TRACK, TRACK_IDS, quatro, welcome, onboarding, myTracks, tracksSheet, logout, userMsg, badName, requireAccount, forgetAccount, isGuest
+    levelInfo, rank, daysAgo, closeTop, closeAll, renderTop, streakNow, get tab() { return tab; }, LT: (x) => LT(x), I18, TRACK, TRACK_IDS, quatro, welcome, onboarding, myTracks, tracksSheet, logout, userMsg, badName, requireAccount, forgetAccount, isGuest, openLab
   };
   // Yeni sürüm hazır olunca sor; ders ortasında kendiliğinden yenilenmez
   function updateBar(apply) {
@@ -1909,7 +1913,7 @@
   }
   async function logout() { closeAll(); if (window.CLOUD && P && P.cloud) await CLOUD.signOut(); P = null; ACC.cur = null; saveAcc(); welcome(); }
   const ERRLOG = [];
-  window.APP_VERSION = '2.2.1';
+  window.APP_VERSION = '1.0.0';
   window.addEventListener('error', (e) => { if (window.CLOUD && e.message) CLOUD.reportError(e.message, (e.error && e.error.stack) || ((e.filename || '').split('/').pop() + ':' + (e.lineno || '')), tab); ERRLOG.push(new Date().toISOString() + ' ' + (e.message || '') + ' @' + (e.filename || '').split('/').pop() + ':' + (e.lineno || '')); if (ERRLOG.length > 30) ERRLOG.shift(); try { localStorage.setItem('sqllab_errlog', JSON.stringify(ERRLOG)); } catch (x) { } });
   window.addEventListener('unhandledrejection', (e) => { const rm = String(e.reason && e.reason.message || e.reason); if (window.CLOUD && !/fetch|network|load failed/i.test(rm)) CLOUD.reportError('promise: ' + rm, e.reason && e.reason.stack, tab); ERRLOG.push(new Date().toISOString() + ' promise: ' + String(e.reason && e.reason.message || e.reason)); if (ERRLOG.length > 30) ERRLOG.shift(); try { localStorage.setItem('sqllab_errlog', JSON.stringify(ERRLOG)); } catch (x) { } });
   SQ.onWorkerReset = () => toast('Sorgu çok uzun sürdü ve durduruldu; çalışma ortamı yeniden başlatıldı.');

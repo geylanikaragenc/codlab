@@ -359,12 +359,23 @@
     if (w) return PYK.has(w) ? `<span class="tk-k">${w}</span>` : PYF.has(w) ? `<span class="tk-f">${w}</span>` : w;
     return esc(sp);
   });
+  // JavaScript / C#: // ve /* */ yorumları, "…", '…', `…`, $"…" metinleri
+  const CK = new Set('const let var function return if else for while do switch case default break continue class new this extends constructor try catch finally throw of in typeof instanceof async await static public private protected internal override virtual abstract void int string double bool decimal char long float using namespace foreach get set null true false undefined base readonly'.split(' '));
+  const CF = new Set('console log Console WriteLine Write ReadLine Math parseInt parseFloat Number String push map filter reduce forEach join prompt alert Parse Add Remove Sort Array List Dictionary OrderBy OrderByDescending Where Select First Count Average Sum Max Min'.split(' '));
+  const hlC = (src) => String(src).replace(/(\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$))|(\$?"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?|`(?:\\.|[^`\\])*`?)|(\b\d+(?:\.\d+)?\b)|([A-Za-z_$][\w$]*)|([&<>])/g, (m, c, st, n, w, sp) => {
+    if (c) return `<span class="tk-c">${esc(c)}</span>`;
+    if (st) return `<span class="tk-s">${esc(st)}</span>`;
+    if (n) return `<span class="tk-n">${n}</span>`;
+    if (w) return CK.has(w) ? `<span class="tk-k">${w}</span>` : CF.has(w) ? `<span class="tk-f">${w}</span>` : w;
+    return esc(sp);
+  });
   U.hlLang = function (src, lang) {
     if (lang === 'html') { // <style> blokları CSS olarak
       return String(src).split(/(<style[^>]*>[\s\S]*?(?=<\/style>|$))/i).map(part => { const mm = part.match(/^(<style[^>]*>)([\s\S]*)$/i); return mm ? hlHTML(mm[1]) + hlCSS(mm[2]) : hlHTML(part); }).join('');
     }
     if (lang === 'css') return hlCSS(src);
     if (lang === 'python') return hlPy(src);
+    if (lang === 'javascript' || lang === 'csharp') return hlC(src);
     return U.hl(src);
   };
   // İpucu iskeleti: anahtar kelimeler ve tablolar kalır, gerisi boşluk olur
@@ -378,10 +389,5 @@
     }).replace(/(___)(\s*,\s*___)+/g, '___');
   };
   // Basit biçimlendirici
-  U.format = function (sql) {
-    let s = String(sql).replace(/\s+/g, ' ').trim();
-    s = s.replace(/\b(select|from|where|and|or|join|left join|inner join|on|group by|having|order by|limit|union|as|asc|desc|in|is|null|not|like|between|distinct|count|sum|avg|min|max|round)\b/gi, (m) => m.toUpperCase());
-    s = s.replace(/\s+(FROM|WHERE|GROUP BY|HAVING|ORDER BY|LIMIT|UNION|LEFT JOIN|INNER JOIN|JOIN)\b/g, '\n$1').replace(/\nLEFT\s*\nJOIN/g, '\nLEFT JOIN').replace(/\s+(AND|OR)\b(?![^(]*\))/g, '\n  $1');
-    return s;
-  };
+  U.format = (sql) => window.NOTE.format(sql);
 })(window);
