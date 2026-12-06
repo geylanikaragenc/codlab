@@ -8,7 +8,7 @@ const FILES = ['./', 'index.html', 'gizlilik.html', 'kosullar.html', 'lisanslar.
   'fonts/jetbrains-mono-latin-400-normal.woff2', 'fonts/jetbrains-mono-latin-600-normal.woff2', 'fonts/jetbrains-mono-latin-ext-400-normal.woff2', 'fonts/jetbrains-mono-latin-ext-600-normal.woff2',
   'icons/icon-192.png', 'icons/icon-512.png'];
 // Yeni sürüm hemen devreye girmez: ilk kurulumda doğrudan, güncellemede kullanıcı "Yenile" deyince geçer.
-self.addEventListener('install', (e) => { e.waitUntil(caches.open(V).then((c) => c.addAll(FILES)).then(() => caches.keys()).then((ks) => (!self.registration.active || ks.some((k) => /^codlab-(1\.|2\.[01]\.)/.test(k))) ? self.skipWaiting() : null)); });
+self.addEventListener('install', (e) => { e.waitUntil(caches.open(V).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => caches.keys()).then((ks) => (!self.registration.active || ks.some((k) => /^codlab-(1\.|2\.[01]\.)/.test(k))) ? self.skipWaiting() : null)); });
 // 2.1 ve öncesi 'skip' mesajını bilmez; onlardan gelen güncelleme beklemeden etkinleşir
 self.addEventListener('message', (e) => { if (e.data === 'skip') self.skipWaiting(); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== V).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
