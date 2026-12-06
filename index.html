@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c0d12">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; frame-src 'self' about: data:; child-src 'self' blob: about:;">
+<meta name="description" content="QuaTro Codlab: SQL, HTML, CSS ve Python'u oynayarak öğren. Aşamalı dersler, gerçek kod, sanal lablar ve mini projeler. İnternetsiz çalışır.">
+<title>QuaTro Codlab</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preload" href="fonts/space-grotesk-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="loading" class="loading"><div><svg width="72" height="72" viewBox="0 0 120 120" aria-hidden="true"><rect x="21" y="28" width="78" height="70" rx="22" fill="#7c5cff"/><rect x="31" y="40" width="58" height="44" rx="14" fill="#0b0e1a"/><rect x="44" y="48" width="9" height="14" rx="4.5" fill="#5ef2ff"/><rect x="67" y="48" width="9" height="14" rx="4.5" fill="#5ef2ff"/><path d="M52 69q8 7 16 0" stroke="#5ef2ff" stroke-width="3.4" fill="none" stroke-linecap="round"/><path d="M60 30V17" stroke="#7f63ff" stroke-width="4" stroke-linecap="round"/><circle cx="60" cy="13" r="5.5" fill="#ffb020"/></svg>
+<h1 style="color:#eef0f6;margin:8px 0 14px;font:700 26px 'Space Grotesk',system-ui,sans-serif;letter-spacing:-.02em">QuaTro <span style="color:#5ef2ff">Codlab</span></h1><div id="loadmsg" class="boot"></div></div></div>
+<div id="app" hidden>
+  <header class="top"><button class="brand" type="button" aria-label="Ana menü"><span id="logo"></span><span class="bt">Cod<em>lab</em></span></button><div id="stats"></div></header>
+  <main id="view" class="view"></main>
+  <nav class="nav" aria-label="Ana menü">
+    <button data-t="home" data-i="home" class="on" type="button"><span>Ana menü</span></button>
+    <button data-t="learn" data-i="route" type="button"><span>Öğren</span></button>
+    <button data-t="labs" data-i="flag" type="button"><span>Lablar</span></button>
+    <button data-t="term" data-i="term" type="button"><span>Terminal</span></button>
+    <button data-t="me" data-i="user" type="button"><span>Profil</span></button>
+  </nav>
+</div>
+<script src="vendor/sql-wasm.js"></script>
+<script src="vendor/supabase.js"></script>
+<script src="js/config.js"></script>
+<script src="js/hrdb.js"></script>
+<script src="js/oracle.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/worlds.js"></script>
+<script src="js/lessons.js"></script>
+<script src="js/labs.js"></script>
+<script src="js/content_en.js"></script>
+<script src="js/content_de.js"></script>
+<script src="js/course_web.js"></script>
+<script src="js/course_py.js"></script>
+<script src="js/course_ext.js"></script>
+<script src="js/course_js.js"></script>
+<script src="js/course_cs.js"></script>
+<script src="js/coderun.js"></script>
+<script src="js/runner.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/i18n_en.js"></script>
+<script src="js/i18n_de.js"></script>
+<script src="js/cloud.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

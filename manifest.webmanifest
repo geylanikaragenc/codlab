@@ -1,0 +1,19 @@
+{
+  "name": "QuaTro Codlab",
+  "short_name": "Codlab",
+  "description": "SQL, HTML, CSS ve Python'u oynayarak öğren: aşamalı dersler, gerçek kod, sanal lablar ve mini projeler.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0c0d12",
+  "theme_color": "#0c0d12",
+  "lang": "tr",
+  "categories": ["education", "developer"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
