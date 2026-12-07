@@ -23,7 +23,7 @@
       if (m.op === 'open') { if (local[m.session]) local[m.session].close(); local[m.session] = open(); return { ok: true }; }
       if (m.op === 'close') { if (local[m.session]) { local[m.session].close(); delete local[m.session]; } return { ok: true }; }
       let db = m.session ? (local[m.session] = local[m.session] || open()) : open();
-      const list = m.op === 'run' ? [m.sql] : m.sqls; const out = list.map(s => SQ.run(db, s, { raw: !!m.raw }));
+      const list = m.op === 'run' ? [m.sql] : m.sqls; const out = list.map(s => SQ.run(db, m.dialect === 'ms' && !m.raw && SQ.translateMS ? SQ.translateMS(s) : s, { raw: !!m.raw }));
       if (!m.session) db.close();
       return m.op === 'run' ? out[0] : out;
     } catch (e) { return { ok: false, error: e.message, hint: e.message }; }
@@ -49,7 +49,7 @@
   SQ.W = {
     open(session, world, lab) { specs[session] = { world, lab }; return call({ op: 'open', session, world, lab }, 20000); },
     close(session) { delete specs[session]; return call({ op: 'close', session }); },
-    run(session, sql, raw) { const sp = specs[session] || {}; return call({ op: 'run', session, sql, raw, world: sp.world, lab: sp.lab }); },
+    run(session, sql, raw, dialect) { const sp = specs[session] || {}; return call({ op: 'run', session, sql, raw, dialect, world: sp.world, lab: sp.lab }); },
     many(session, sqls) { const sp = specs[session] || {}; return call({ op: 'many', session, sqls, world: sp.world, lab: sp.lab }); },
     fresh(sqls, world, lab) { return call({ op: 'many', sqls, world, lab }, 8000); },
     warm() { if (!w && !failed) start(); return call({ op: 'ping' }, 20000); },

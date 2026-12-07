@@ -112,17 +112,24 @@
     return `<svg width="${size}" height="${size}" viewBox="0 0 120 120" aria-hidden="true" class="mascot ${mood}">
       <defs><linearGradient id="${id}b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9a80ff"/><stop offset="1" stop-color="#5a3ae6"/></linearGradient>
       <radialGradient id="${id}g" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#5ef2ff" stop-opacity=".75"/><stop offset="1" stop-color="#5ef2ff" stop-opacity="0"/></radialGradient></defs>
-      <ellipse cx="60" cy="113" rx="24" ry="3.5" fill="#000" opacity=".22"/>
-      <ellipse class="mq-jet" cx="60" cy="102" rx="20" ry="6" fill="url(#${id}g)"/>
+      <ellipse cx="60" cy="114" rx="22" ry="3.2" fill="#000" opacity=".22"/>
       <g class="mq-body">
+        <g fill="#4b2fcf"><rect x="45" y="90" width="9" height="15" rx="4"/><rect x="66" y="90" width="9" height="15" rx="4"/></g>
+        <g fill="url(#${id}b)"><rect x="40" y="102" width="17" height="8" rx="4"/><rect x="63" y="102" width="17" height="8" rx="4"/></g>
+        <g transform="rotate(10 32 66)"><rect x="28" y="64" width="8" height="24" rx="4" fill="#4b2fcf"/><circle cx="32" cy="90" r="5.5" fill="url(#${id}b)"/></g>
+        <g transform="rotate(-10 88 66)"><rect x="84" y="64" width="8" height="24" rx="4" fill="#4b2fcf"/><circle cx="88" cy="90" r="5.5" fill="url(#${id}b)"/></g>
+        <rect x="55" y="56" width="10" height="8" rx="2" fill="#2a2350"/>
+        <rect x="37" y="61" width="46" height="32" rx="11" fill="url(#${id}b)"/>
+        <rect x="47" y="69" width="26" height="13" rx="4" fill="#0b0e1a"/><circle cx="53" cy="75.5" r="2.8" fill="#5ef2ff"/><rect x="59" y="72" width="2.4" height="7" rx="1" fill="#ffb020"/><rect x="63" y="72" width="2.4" height="7" rx="1" fill="#7c5cff"/><rect x="67" y="72" width="2.4" height="7" rx="1" fill="#5ef2ff"/>
+        <g transform="translate(24 -1) scale(.6)">
         <path d="M60 30V17" stroke="#7f63ff" stroke-width="4" stroke-linecap="round"/><circle cx="60" cy="13" r="5.5" fill="#ffb020"/><circle cx="58.3" cy="11.3" r="1.8" fill="#fff" opacity=".8"/>
-        <rect x="14" y="58" width="9" height="20" rx="4.5" fill="#4b2fcf"/><rect x="97" y="58" width="9" height="20" rx="4.5" fill="#4b2fcf"/>
+        <rect x="14" y="52" width="9" height="20" rx="4.5" fill="#4b2fcf"/><rect x="97" y="52" width="9" height="20" rx="4.5" fill="#4b2fcf"/>
         <rect x="21" y="28" width="78" height="70" rx="22" fill="url(#${id}b)"/>
         <path d="M33 31h54a18 18 0 0 1 10 3" stroke="#c9bcff" stroke-width="3" stroke-linecap="round" fill="none" opacity=".7"/>
         <rect x="31" y="40" width="58" height="44" rx="14" fill="#0b0e1a"/>
         <rect x="31" y="40" width="58" height="44" rx="14" fill="none" stroke="#2c2272" stroke-width="2"/>
         ${eyes}${mouth}
-        <rect x="47" y="89" width="26" height="4" rx="2" fill="#3e24b8"/>
+        </g>
       </g>${extra}
     </svg>`;
   };
@@ -156,19 +163,19 @@
     brows: ['soft', 'bold', 'raised', 'focused'],
     face: ['smile', 'grin', 'calm', 'wink', 'oh'],
     beard: ['none', 'stubble', 'full'],
-    outfit: ['tshirt', 'hoodie', 'sweater', 'suit', 'coat', 'cardigan', 'uniform'],
+    outfit: ['tshirt', 'hoodie', 'sweater', 'suit', 'coat', 'cardigan', 'uniform', 'xmas', 'astro', 'hacker'],
     outfitC: ['#7c5cff', '#22d3ee', '#ff7a45', '#ffd43b', '#34d399', '#f472b6', '#2a3042', '#eef0f6'],
-    acc: ['none', 'glasses', 'round', 'shades', 'headset', 'mask'],
-    hat: ['none', 'cap', 'beanie', 'hood', 'crown'],
+    acc: ['none', 'glasses', 'round', 'shades', 'headset', 'mask', 'scarf', 'vr'],
+    hat: ['none', 'cap', 'beanie', 'hood', 'crown', 'santa', 'party', 'grad', 'wizard'],
     N: {
       hair: { none: 'Yok', short: 'Kısa', side: 'Yana taralı', long: 'Uzun', bun: 'Topuz', curly: 'Kıvırcık', buzz: 'Çok kısa', spiky: 'Dikenli', ponytail: 'At kuyruğu', mohawk: 'Mohikan' },
       eyes: { round: 'Yuvarlak', happy: 'Mutlu', sleepy: 'Uykulu', big: 'İri' },
       brows: { soft: 'Yumuşak', bold: 'Kalın', raised: 'Kalkık', focused: 'Odaklı' },
       face: { smile: 'Gülümseme', grin: 'Kahkaha', calm: 'Sakin', wink: 'Göz kırpma', oh: 'Şaşkın' },
       beard: { none: 'Yok', stubble: 'Kirli sakal', full: 'Sakal' },
-      outfit: { tshirt: 'Tişört', hoodie: 'Kapüşonlu', sweater: 'Kazak', suit: 'Takım', coat: 'Önlük', cardigan: 'Hırka', uniform: 'Üniforma' },
-      acc: { none: 'Yok', glasses: 'Gözlük', round: 'Yuvarlak gözlük', shades: 'Güneş gözlüğü', headset: 'Kulaklık', mask: 'Maske' },
-      hat: { none: 'Yok', cap: 'Şapka', beanie: 'Bere', hood: 'Kapüşon', crown: 'Taç' }
+      outfit: { tshirt: 'Tişört', hoodie: 'Kapüşonlu', sweater: 'Kazak', suit: 'Takım', coat: 'Önlük', cardigan: 'Hırka', uniform: 'Üniforma', xmas: 'Noel kazağı', astro: 'Astronot', hacker: 'Hacker' },
+      acc: { none: 'Yok', glasses: 'Gözlük', round: 'Yuvarlak gözlük', shades: 'Güneş gözlüğü', headset: 'Kulaklık', mask: 'Maske', scarf: 'Atkı', vr: 'VR gözlüğü' },
+      hat: { none: 'Yok', cap: 'Şapka', beanie: 'Bere', hood: 'Kapüşon', crown: 'Taç', santa: 'Noel şapkası', party: 'Parti şapkası', grad: 'Mezuniyet kepi', wizard: 'Büyücü şapkası' }
     }
   };
   U.defaultAvatar = () => ({ v: 3, bg: 0, skin: 1, hair: 'short', hairC: 0, eyeC: 0, eyes: 'round', brows: 'soft', face: 'smile', beard: 'none', outfit: 'tshirt', outfitC: 0, acc: 'none', hat: 'none' });

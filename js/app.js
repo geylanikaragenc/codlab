@@ -190,7 +190,7 @@
     const q = quests(); const it = q.items.find(x => x.id === id); if (!it) return;
     const goal = QUESTS[id].n, before = it.p;
     it.p = id === 'combo' ? Math.max(it.p, n) : it.p + n;
-    if (before < goal && it.p >= goal) setTimeout(() => toast(`Günlük görev tamam: ${QUESTS[id].t}. Ödülünü ana menüden al.`), 700);
+    if (before < goal && it.p >= goal) setTimeout(() => toast(`Günlük görev tamam: ${QUESTS[id].t}. Ödülünü Görevler'den al.`), 700);
     save();
   }
 
@@ -455,6 +455,7 @@
     const v = $('#view'); v.innerHTML = ''; v.scrollTop = 0; VIEWS[t](v); renderTop();
     const tr = curTrack(); const lb = $('.nav button[data-t="labs"] span'), tb = $('.nav button[data-t="term"] span');
     if (lb) lb.textContent = I18(tr.id === 'sql' ? 'Lablar' : 'Projeler'); if (tb) tb.textContent = I18(tr.id === 'sql' ? 'Terminal' : 'Konsol');
+    setTimeout(flushAwards, 700);
   }
   const I18 = (s) => window.I18N ? I18N.t(s) : s;
 
@@ -465,7 +466,68 @@
   // Çiple açılan avatar parçaları (mağaza). Hâlihazırda kullanılan parça sahiplenilmiş sayılır.
   const AV_SHOP = [['hat', 'crown', 'Taç', 150], ['hair', 'mohawk', 'Mohikan saç', 80], ['acc', 'shades', 'Güneş gözlüğü', 60], ['outfit', 'suit', 'Takım elbise', 80], ['hairC', 5, 'Mor saç rengi', 40], ['hairC', 6, 'Mavi saç rengi', 40], ['hairC', 7, 'Pembe saç rengi', 40]];
   const avPrice = (k, v) => { const it = AV_SHOP.find(x => x[0] === k && x[1] === v); return it ? it[3] : 0; };
-  const avOwned = (k, v) => !avPrice(k, v) || (S.unlock || []).includes(k + ':' + v);
+  /* ---------- Başarım ödülleri: kostümler ve profil arka planları (çiple alınmaz, yalnız başarımla açılır) ---------- */
+  const PBG = [['none', 'Varsayılan'], ['xmas', 'Noel'], ['newyear', 'Yeni yıl'], ['halloween', 'Cadılar'], ['night', 'Gece kuşu'], ['sunrise', 'Gün doğumu'], ['matrix', 'Matrix'], ['space', 'Uzay'], ['ocean', 'Okyanus'], ['gold', 'Altın']];
+  // rozet adı → açtığı ödüller (k:v). Zaman/olay rozetleri S.ach'te tutulur.
+  const RW = {
+    'Yılbaşı gecesi': ['bg:xmas', 'hat:santa'], 'Yeni yıl': ['bg:newyear', 'hat:party'], 'Cadılar bayramı': ['bg:halloween', 'hat:wizard'], 'Kış ruhu': ['outfit:xmas'],
+    'Gece kuşu': ['bg:night'], 'Erken kalkan': ['bg:sunrise'], '7 gün seri': ['acc:scarf'], '30 gün seri': ['bg:gold'],
+    'Terminal kurdu': ['bg:matrix', 'outfit:hacker'], 'SQL uzmanı': ['hat:grad'], 'Gezgin': ['outfit:astro'], 'Uzman avcısı': ['acc:vr'], 'İki sunucu': ['bg:ocean'], 'Altı dilli': ['bg:space']
+  };
+  const RW_BY = {}; Object.entries(RW).forEach(([b, list]) => list.forEach(k => { RW_BY[k] = b; }));
+  let _bc = null, _bt = 0; const badgesC = () => { const t = Date.now(); if (!_bc || t - _bt > 800) { _bc = badges(); _bt = t; } return _bc; };
+  const badgeOn = (name) => { const b = badgesC().find(x => x[0] === name); return !!(b && b[2]); };
+  const rwOwned = (key) => !RW_BY[key] || badgeOn(RW_BY[key]);
+  const rwName = (key) => { const [k, v] = key.split(':'); if (k === 'bg') return (PBG.find(x => x[0] === v) || [, v])[1] + ' ' + I18('arka planı'); return (UI.AV3.N[k] && UI.AV3.N[k][v]) || v; };
+  // Zaman/olay başarımları ve yeni açılan ödüllerin duyurusu. kind: open | tick | lesson | lab
+  function awards(kind) {
+    if (!P || !S) return;
+    const d = new Date(), m = d.getMonth(), day = d.getDate(), hr = d.getHours(); S.ach = S.ach || {}; let ch = false;
+    const set = (id) => { if (!S.ach[id]) { S.ach[id] = today(); ch = true; } };
+    if (m === 11 && day === 31 && hr === 23) set('yilbasi');           // 31 Aralık 23:00–00:00 arası uygulamada olmak
+    if (m === 9 && day === 31) set('cadilar');
+    if (kind === 'lesson') {
+      if (m === 0 && day === 1) set('yeniyil');
+      if (hr < 5) set('gecekusu'); else if (hr >= 5 && hr < 8) set('erkenkus');
+      if (m === 11) { const y = d.getFullYear(); S.decL = S.decL || {}; S.decL[y] = (S.decL[y] || 0) + 1; if (S.decL[y] >= 10) set('kisruhu'); ch = true; }
+    }
+    const earned = badges().filter(b => b[2] && RW[b[0]]).map(b => b[0]);
+    if (!S.rwSeen) { S.rwSeen = earned; save(); return; } // ilk açılış: eski kazanımları sessizce say
+    const fresh = earned.filter(n => !S.rwSeen.includes(n));
+    if (fresh.length) { S.rwSeen = S.rwSeen.concat(fresh); ch = true; }
+    if (ch) save();
+    if (fresh.length) { S.rwQ = (S.rwQ || []).concat(fresh); save(); }
+    flushAwards();
+  }
+  // Duyurular ders, lab ya da açık pencere üstüne çıkmaz; ana ekrana dönünce birer birer gösterilir
+  function flushAwards() {
+    if (!S || !S.rwQ || !S.rwQ.length) return;
+    if (document.querySelector('.lesson, .lab-screen, .sheet, .page, .loading')) return;
+    const n = S.rwQ.shift(); save(); if (!RW[n]) return flushAwards();
+    celebrate(`${I18('Yeni başarım')}: ${I18(n)}`, `${I18('Açıldı')}: ${RW[n].map(k => I18(rwName(k))).join(', ')}. ${I18('Profilindeki Ödüller bölümünden kullanabilirsin.')}`, 'cheer');
+  }
+  // Ödüller dolabı: profil arka planı seçimi + kostümlerin nasıl açılacağı
+  function rewardsSheet() {
+    const box = h(`<div><h3 style="margin:0 0 4px">${esc(I18('Ödüller'))}</h3><p class="sub" style="margin:0 0 12px">${esc(I18('Kostümler ve profil arka planları başarımlarla açılır; çiple alınmaz.'))}</p><div class="sec-title" style="margin:0 0 8px">${esc(I18('Profil arka planı'))}</div><div class="pbg-grid"></div><div class="sec-title" style="margin:16px 0 8px">${esc(I18('Kostümler'))}</div><div class="rw-list"></div></div>`);
+    const s = sheet(box);
+    PBG.forEach(([id, nm]) => {
+      const key = 'bg:' + id, own = rwOwned(key), cur = (S.pbg || 'none') === id;
+      const b = h(`<button class="pbg-it ${cur ? 'on' : ''} ${own ? '' : 'lk'}" type="button"><span class="pbg-sw pbg-${id}"></span><b>${esc(I18(nm))}</b><small>${own ? (cur ? esc(I18('Kullanılıyor')) : esc(I18('Seç'))) : IC.lock + ' ' + esc(I18(RW_BY[key]))}</small></button>`);
+      b.addEventListener('click', () => {
+        if (!own) { const bd = badges().find(x => x[0] === RW_BY[key]); return toast(`${I18(RW_BY[key])}: ${bd ? I18(bd[1]) : ''}`); }
+        S.pbg = id; save(); sndTap(); s.close(); setTimeout(() => go('me'), 150);
+      });
+      $('.pbg-grid', box).appendChild(b);
+    });
+    Object.keys(RW_BY).filter(k => !k.startsWith('bg:')).forEach(key => {
+      const [k, v] = key.split(':'), own = rwOwned(key); const bd = badges().find(x => x[0] === RW_BY[key]);
+      const prev = Object.assign(UI.avNorm(P.avatar), { [k]: v });
+      const row = h(`<div class="shop-row"><div class="si av-si">${UI.avatar(prev, 44)}</div><div style="flex:1"><b>${esc(I18(rwName(key)))}</b><p>${own ? esc(I18('Açık · avatar düzenleyicide giyebilirsin')) : esc(I18(RW_BY[key])) + ': ' + esc(bd ? I18(bd[1]) : '')}</p></div>${own ? `<button class="btn small" type="button">${esc(I18('Giy'))}</button>` : `<span class="rw-lk">${IC.lock}</span>`}</div>`);
+      const bt = $('button', row); bt && bt.addEventListener('click', () => { P.avatar = Object.assign(UI.avNorm(P.avatar), { [k]: v }); saveAcc(); if (window.CLOUD && CLOUD.pushProfile) CLOUD.pushProfile().catch(() => { }); sndWin(); toast(I18('Giyildi!')); s.close(); setTimeout(() => go('me'), 150); });
+      $('.rw-list', box).appendChild(row);
+    });
+  }
+  const avOwned = (k, v) => (!avPrice(k, v) || (S.unlock || []).includes(k + ':' + v)) && rwOwned(k + ':' + v);
   function avBuy(k, v, done) {
     const it = AV_SHOP.find(x => x[0] === k && x[1] === v); if (!it) return;
     if (S.gems < it[3]) return toast(`${I18(it[2])}: ${it[3]} ${I18('çip gerekir')}. ${I18('Görevleri tamamlayarak kazanabilirsin.')}`);
@@ -497,8 +559,8 @@
       vals.forEach((v, i) => {
         const val = typeof a[key] === 'number' ? i : v;
         const lk = !avOwned(key, val);
-        const b = h(`<button type="button" class="${a[key] === val ? 'on' : ''}${lk ? ' lk' : ''}" aria-label="${esc(I18(label))}${lk ? ' · ' + esc(I18('kilitli')) + ', ' + avPrice(key, val) + ' ' + esc(I18('çip')) : ''}" aria-pressed="${a[key] === val}">${render(v, i)}${lk ? `<b class="lk-b">${IC.lock}${avPrice(key, val)}</b>` : ''}</button>`);
-        b.addEventListener('click', () => { if (!avOwned(key, val)) return avBuy(key, val, build); a[key] = val; $$('button', r).forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); draw(); sndTap(); });
+        const b = h(`<button type="button" class="${a[key] === val ? 'on' : ''}${lk ? ' lk' : ''}" aria-label="${esc(I18(label))}${lk ? ' · ' + esc(I18('kilitli')) + ', ' + (avPrice(key, val) ? avPrice(key, val) + ' ' + esc(I18('çip')) : esc(I18('Başarımla açılır'))) : ''}" aria-pressed="${a[key] === val}">${render(v, i)}${lk ? `<b class="lk-b${avPrice(key, val) ? '' : ' ach'}">${IC.lock}${avPrice(key, val) || IC.crown}</b>` : ''}</button>`);
+        b.addEventListener('click', () => { if (!rwOwned(key + ':' + val)) { const bd = badges().find(x => x[0] === RW_BY[key + ':' + val]); return toast(`${I18('Başarımla açılır')} · ${I18(RW_BY[key + ':' + val])}: ${bd ? I18(bd[1]) : ''}`); } if (!avOwned(key, val)) return avBuy(key, val, build); a[key] = val; $$('button', r).forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); draw(); sndTap(); });
         $('.avb-sw', r).appendChild(b);
       });
       $('.avb-opts', el).appendChild(r);
@@ -509,7 +571,7 @@
     rnd.addEventListener('click', () => {
       const R = Math.random, p = (arr) => Math.floor(R() * arr.length), pv = (arr) => arr[p(arr)];
       Object.assign(a, { bg: p(V.bg), skin: p(V.skin), hair: pv(V.hair), hairC: p(V.hairC), eyeC: p(V.eyeC), eyes: pv(V.eyes), brows: pv(V.brows), face: pv(V.face), outfit: pv(V.outfit), outfitC: p(V.outfitC), acc: R() < .55 ? 'none' : pv(V.acc), hat: R() < .6 ? 'none' : pv(V.hat), beard: R() < .75 ? 'none' : pv(V.beard) });
-      AV_SHOP.forEach(([k, v]) => { if (a[k] === v && !avOwned(k, v)) a[k] = UI.defaultAvatar()[k]; });
+      ['hair', 'hairC', 'outfit', 'acc', 'hat'].forEach(k => { if (!avOwned(k, a[k])) a[k] = UI.defaultAvatar()[k]; });
       build(); draw(); live.wave(); sndTap();
     });
     $('.avb-prev', el).appendChild(rnd);
@@ -940,7 +1002,45 @@
   function goalRing(pct) { return `<svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="none" style="stroke:var(--track)" stroke-width="4.5"/><circle cx="18" cy="18" r="15" fill="none" stroke="url(#gr)" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="${(pct * 94.2).toFixed(1)} 94.2" transform="rotate(-90 18 18)"/><defs><linearGradient id="gr"><stop offset="0" stop-color="#7c5cff"/><stop offset="1" stop-color="#5ef2ff"/></linearGradient></defs></svg>`; }
   function nextLessonOf(id) { const list = trackLessons(id); return list.find(x => !S.done[x.l.id]) || null; }
   // ANA MENÜ: kurs seçimi, devam et, günlük hedef, görevler, lig
+  /* Sade ana menü (Maestro onayladı; eski görünüm: ?eskiana=1). Tek ekran: devam kartı, günlük hedef + seri, kısayollar (Görevler sayfası, Lig, Tekrar). */
+  const HOME2 = (() => { try { return !/[?&]eskiana=1/.test(location.search); } catch (e) { return true; } })();
+  function trackSwitchSheet() {
+    const box = h(`<div><h3 style="margin:0 0 10px">${esc(I18('Hangi dili çalışalım?'))}</h3><div class="ltiles"></div></div>`); const s = sheet(box);
+    myTracks().forEach(id => { const t = TRACK(id); const nx = nextLessonOf(id); const done = trackLessons(id).filter(x => S.done[x.l.id]).length;
+      const b = h(`<button class="ltile ${S.track === id ? 'cur' : ''}" type="button" style="--tc:${t.color}"><span class="li">${IC[t.icon]}</span><b class="notr">${esc(t.name)}</b><small>${done} ${esc(I18('ders'))}</small></button>`);
+      b.addEventListener('click', () => { sndTap(); setTrack(id); s.close(); setTimeout(() => go('home'), 120); }); $('.ltiles', box).appendChild(b); });
+    if (myTracks().length < TRACK_IDS.length) { const ad = h(`<button class="ltile add" type="button"><span class="li">${IC.plus || '+'}</span><b>Dil ekle</b></button>`); ad.addEventListener('click', () => { s.close(); setTimeout(tracksSheet, 150); }); $('.ltiles', box).appendChild(ad); }
+  }
+  function viewHomeSimple(v) {
+    const goal = P.set.goal, xp = todayXp(), pct = Math.min(1, xp / goal);
+    const [rh, rm] = (P.set.remind || '20:00').split(':').map(Number); const hr = new Date().getHours();
+    const remindNow = xp === 0 && (hr > rh || (hr === rh && new Date().getMinutes() >= rm));
+    const tr = curTrack(); const nx = nextLessonOf(tr.id); const list = trackLessons(tr.id); const done = list.filter(x => S.done[x.l.id]).length;
+    const ready = questsReady();
+    const due = srsDue().length + S.mistakes.length;
+    const w = h(`<div class="wrap home2">
+      <div class="h2-hi"><span class="kicker">${esc(greetText())}, ${esc(P.name)}</span></div>
+      ${remindNow ? `<div class="remind">${UI.mascot('sad', 46)}<span>Bugün henüz ders yapmadın. Serini korumak için bir ders yeter!</span></div>` : ''}
+      <div class="h2-main" style="--tc:${tr.color}">
+        <div class="h2-q q3d"></div>
+        <button class="h2-track" type="button" aria-label="${esc(I18('Dil değiştir'))}"><span class="li">${IC[tr.icon]}</span><b class="notr">${esc(tr.name)}</b>${IC.chev}</button>
+        <div class="h2-l">${nx ? `<small>${esc(LT(nx.u.title))}</small><b>${esc(LT(nx.l.title))}</b>` : `<small>${esc(I18('Tebrikler'))}</small><b>${esc(I18('Bu dilin bütün dersleri bitti'))}</b>`}</div>
+        <div class="h2-prog"><i style="width:${list.length ? done / list.length * 100 : 0}%"></i></div><small class="h2-pn">${done}/${list.length} ders</small>
+        <button class="btn block h2-go" type="button">${IC.play} ${nx ? (done ? 'Devam et' : 'Başla') : 'Tekrar et'}</button>
+      </div>
+      <div class="h2-stats card"><div class="h2-st">${goalRing(pct)}<span><b>${xp}/${goal} XP</b><small>Günlük hedef</small></span></div><div class="h2-st">${IC.flame}<span><b>${streakNow()} gün</b><small>Seri</small></span></div></div>
+      <div class="h2-row"><button class="mini qs" type="button" style="--c:var(--coral)">${IC.chest}${ready ? `<i class="h2-badge">${ready}</i>` : ''}<span><b>Görevler</b><small>${ready ? ready + ' ödül hazır' : 'Günlük · haftalık'}</small></span></button><button class="mini lg" type="button" style="--c:var(--gold)">${IC.trophy}<span><b>Lig</b><small>${window.CLOUD && CLOUD.user ? 'Sıralaman' : 'Katıl'}</small></span></button><button class="mini rv" type="button" style="--c:var(--sig)">${IC.target}<span><b>Tekrar</b><small>${due ? due + ' soru' : 'Bekleyen yok'}</small></span></button></div>
+    </div>`);
+    quatro($('.q3d', w), { size: 120, mood: 'happy' });
+    $('.h2-track', w).addEventListener('click', () => { sndTap(); trackSwitchSheet(); });
+    $('.h2-go', w).addEventListener('click', () => { sndTap(); if (nx) lessonIntro(nx.u, nx.l, false); else go('learn'); });
+    $('.qs', w).addEventListener('click', () => { sndTap(); questsPage(); });
+    $('.lg', w).addEventListener('click', () => go('league'));
+    $('.rv', w).addEventListener('click', () => { if (srsDue().length) return startReview('srs'); if (S.mistakes.length) return startReview('mistakes'); toast('Tekrar edilecek soru yok.'); });
+    v.appendChild(w);
+  }
   function viewHome(v) {
+    if (HOME2) return viewHomeSimple(v);
     const goal = P.set.goal; const pct = Math.min(1, todayXp() / goal);
     const [rh, rm] = (P.set.remind || '20:00').split(':').map(Number); const hr = new Date().getHours();
     const remindNow = todayXp() === 0 && (hr > rh || (hr === rh && new Date().getMinutes() >= rm));
@@ -971,7 +1071,8 @@
     $('.rv', w).addEventListener('click', () => { if (!S.mistakes.length) return toast('Tekrar edilecek soru yok.'); startReview('mistakes'); });
     v.appendChild(w);
   }
-  function questsCard(qb) {
+  // Günlük ve haftalık görev listeleri; after: ödül alınınca yeniden çizim
+  function questsDaily(qb, after) {
     const q = quests();
     qb.innerHTML = `<div class="q-head"><b>Günlük görevler</b><span>${IC.chest}</span></div>`;
     q.items.forEach(it => {
@@ -981,12 +1082,14 @@
       b && b.addEventListener('click', () => {
         it.c = true; S.qDone++; addGems(Q.g); sndWin(); toast(`+${Q.g} çip`);
         if (q.items.every(x => x.c) && !q.bonus) { q.bonus = true; save(); setTimeout(() => { addGems(25); celebrate('Tüm günlük görevler tamam!', 'Ödül sandığından 25 çip çıktı.'); }, 300); }
-        save(); go(tab);
+        save(); after();
       });
       qb.appendChild(row);
     });
+  }
+  function questsWeekly(qb, after, head) {
     const W = wquests();
-    qb.appendChild(h(`<div class="q-head wk"><b>Haftalık görevler</b><span class="mute" style="font:600 12.5px var(--mono)">${W.left} ${esc(I18('gün kaldı'))}</span></div>`));
+    qb.appendChild(h(`<div class="q-head ${head ? '' : 'wk'}"><b>Haftalık görevler</b><span class="mute" style="font:600 12.5px var(--mono)">${W.left} ${esc(I18('gün kaldı'))}</span></div>`));
     WQUESTS.forEach(([id, t, n, g]) => {
       const p = Math.min(W.p[id], n), done = p >= n, got = W.q.claimed.includes(id);
       const row = h(`<div class="q-row"><div style="flex:1"><div class="q-t">${esc(t)} <span>${p}/${n}</span></div><div class="q-bar wk"><i style="width:${p / n * 100}%"></i></div></div>${got ? `<span class="q-ok">${IC.check}</span>` : `<button class="btn small ${done ? '' : 'ghost'}" type="button" ${done ? '' : 'disabled'}>${IC.chip}${g}</button>`}</div>`);
@@ -995,10 +1098,22 @@
         if (W.q.claimed.includes(id)) return;
         W.q.claimed.push(id); addGems(g); sndWin(); toast(`+${g} çip`);
         if (W.q.claimed.length === WQUESTS.length) { S.wqDone = (S.wqDone || 0) + 1; setTimeout(() => { addGems(50); celebrate('Haftalık görevler tamam!', 'Haftanın yıldızı oldun: 50 çip daha.'); }, 300); }
-        save(); go(tab);
+        save(); after();
       });
       qb.appendChild(row);
     });
+  }
+  function questsCard(qb) { questsDaily(qb, () => go(tab)); questsWeekly(qb, () => go(tab)); }
+  // alınmayı bekleyen ödül sayısı (ana menüdeki Görevler kısayolunda rozet)
+  function questsReady() {
+    const q = quests(), W = wquests();
+    return q.items.filter(it => !it.c && it.p >= QUESTS[it.id].n).length + WQUESTS.filter(([id, , n]) => W.p[id] >= n && !W.q.claimed.includes(id)).length;
+  }
+  // Görevler: kendi sayfası; günlük ve haftalık ayrı kartlarda
+  function questsPage() {
+    const inner = h(`<div><p class="sub" style="margin:0 0 12px">Görevleri tamamla, ödül çiplerini buradan al. Günlük görevler her gün, haftalık görevler pazartesi yenilenir.</p><div class="quests card qd"></div><div class="quests card qw"></div></div>`);
+    const redraw = () => { questsDaily($('.qd', inner), redraw); $('.qw', inner).innerHTML = ''; questsWeekly($('.qw', inner), redraw, true); renderTop(); };
+    page(I18('Görevler'), inner, { onClose: () => go(tab) }); redraw();
   }
   // ÖĞREN: seçili kursun devre hattı
   function glossarySheet(id) {
@@ -1152,7 +1267,7 @@
   function nextEx(L) {
     setProgress(L);
     if (!L.queue.length) return finish(L);
-    try { window.speechSynthesis && speechSynthesis.cancel(); } catch (x) { }
+    try { window.SPEAK && SPEAK.stop(); } catch (x) { }
     const item = L.queue.shift(); L.cur = item;
     const e = item.e; const B = L.body; window.__cx = { e, L }; B.innerHTML = ''; B.scrollTop = 0; const lang = exLang(L);
     L.btn.disabled = true; L.btn.textContent = 'Kontrol et'; L.answer = null; L.usedHint = false;
@@ -1164,7 +1279,9 @@
       // Sesli okuma: cihazın kendi ses motoru (ücretsiz, çevrimdışı)
       if ('speechSynthesis' in window) {
         const sp = h(`<button class="btn small ghost listen" type="button" aria-label="${esc(I18('Dinle'))}">${IC.speaker} ${esc(I18('Dinle'))}</button>`);
-        sp.addEventListener('click', () => { try { const ss = speechSynthesis; if (ss.speaking) { ss.cancel(); return; } const u = new SpeechSynthesisUtterance($('h3', ic).textContent + '. ' + $('.ib', ic).textContent); u.lang = { tr: 'tr-TR', en: 'en-US', de: 'de-DE' }[SQ.lang] || 'tr-TR'; u.rate = .95; ss.speak(u); } catch (x) { } });
+        // Okuma: arayüz dilinin en doğal sesi; SQL/kod terimleri ve kod parçaları İngilizce sesle (speak.js)
+        const spLbl = (on) => { sp.innerHTML = `${on ? IC.x : IC.speaker} ${esc(I18(on ? 'Durdur' : 'Dinle'))}`; sp.classList.toggle('on', on); };
+        sp.addEventListener('click', () => { if (sp.classList.contains('on')) { SPEAK.stop(); spLbl(false); return; } const box = document.createElement('div'); box.appendChild($('h3', ic).cloneNode(true)); box.appendChild($('.ib', ic).cloneNode(true)); spLbl(true); SPEAK.read(box, { lang: SQ.lang, onEnd: () => spLbl(false) }); });
         $('.info-card', ic).appendChild(sp);
       }
       if (e.code && lang === 'sql' && /^\s*select/i.test(e.code)) {
@@ -1373,7 +1490,7 @@
     if (wasNew) { S.done[L.l.id] = { at: Date.now(), acc }; } else if (!L.review && !L.l.project && S.done[L.l.id]) { S.done[L.l.id].acc = Math.max(S.done[L.l.id].acc || 0, acc); delete S.done[L.l.id].skipped; }
     if (L.mistakes === 0) { S.perfect++; quest('perfect', 1); }
     if (L.practice && S.hearts < 5) { S.hearts++; L.gotHeart = true; }
-    quest('lessons', 1); addXp(xp); S.gems += gems; save(); renderTop(); sndWin(); UI.confetti();
+    quest('lessons', 1); addXp(xp); S.gems += gems; save(); renderTop(); sndWin(); UI.confetti(); setTimeout(() => awards('lesson'), 2200);
     const unitDone = wasNew && L.u.lessons && L.u.lessons.length && L.u.lessons.every(x => S.done[x.id]);
     if (unitDone) { S.gems += 20; save(); }
     L.body.innerHTML = `<div class="done-screen"><div class="q3d" style="margin:0 auto">${UI.mascot(L.mistakes ? 'happy' : 'cheer', 130)}</div>
@@ -1400,7 +1517,7 @@
     const ov = SQ['LABS_' + String(SQ.lang || 'tr').toUpperCase()]; const en = SQ.lang !== 'tr' && ov && ov[lab.id];
     return {
       title: en ? en.title : LT(lab.title), story: en ? en.story : LT(lab.story),
-      q: (i) => en ? en.tasks[i] : LT(lab.tasks[i].q),
+      q: (i) => (en && en.tasks && en.tasks[i]) || LT(lab.tasks[i].q),
       hint: (i) => (en && en.hints && en.hints[i]) || LT(lab.tasks[i].hint),
       choices: (i) => (en && en.choices && lab.tasks[i].choices) ? en.choices : lab.tasks[i].choices
     };
@@ -1422,7 +1539,7 @@
   function viewSqlLabs(v) {
     const labs = allLabs();
     const solvedAll = labs.filter(l => (S.labs[l.id] || []).length === l.tasks.length).length;
-    const w = h(`<div class="wrap"><div class="h1">Lablar</div><p class="sub">Gerçek senaryolar, sanal makineler. Terminalde sorgu yaz, ipuçlarını topla, cevapları gönder.</p>
+    const w = h(`<div class="wrap"><div class="h1">Lablar</div><p class="sub">Gerçek senaryolar, sanal Oracle ve SQL Server sunucuları. Konsolda komut çalıştır; doğru komut görevi kendiliğinden tamamlar.</p>
       <div class="lab-sum card"><div><b>${labPoints()}</b><span>lab puanı</span></div><div><b>${solvedAll}/${labs.length}</b><span>tamamlanan lab</span></div><div><b>${labs.reduce((s, l) => s + (S.labs[l.id] || []).length, 0)}</b><span>çözülen görev</span></div></div></div>`);
     SQ.WORLDS.forEach(wd => {
       const list = labs.filter(l => l.world === wd.id).map((l, i) => [l, i]).sort((a, b) => ((LVORD[a[0].level] ?? 9) - (LVORD[b[0].level] ?? 9)) || a[1] - b[1]).map(x => x[0]); if (!list.length) return;
@@ -1443,69 +1560,224 @@
     const words = String(input).toLocaleLowerCase('tr').split(/\s+/).map(normAns);
     return isNaN(+b) && words.includes(b);
   }
+  /* ---------- Lab: sanal sunucu + senaryo ----------
+     Öğrenci cevap yazmaz; konsolda komut çalıştırır. Her çalıştırmadan sonra açık görevler kontrol edilir:
+     - sorgu görevi (ans): çıktısı örnek çözümün çıktısıyla aynıysa görev tamamlanır,
+     - eylem görevi (check + want): veritabanının yeni durumu istenen hâle geldiyse tamamlanır,
+     - bayrak görevi (answer, ans yok): portaldan bulunan bayrak yazılır; seçmeli görev (choices) seçilir.
+     Ortam: Oracle Database 21c (SQL*Plus) ya da Microsoft SQL Server 2022 (sqlcmd). */
+  const ENVS = {
+    ora: { name: 'Oracle Database 21c', short: 'ORACLE', cli: 'SQL*Plus', prompt: 'SQL>', color: '#f80000' },
+    ms: { name: 'Microsoft SQL Server 2022', short: 'SQL SERVER', cli: 'sqlcmd', prompt: '1>', color: '#2b88d8' }
+  };
+  function envPicker(onPick) {
+    const box = h(`<div><div class="kicker">Sanal sunucu</div><h2 style="margin:4px 0 6px">Hangi veritabanı sunucusunda çalışalım?</h2><p class="sub" style="margin:0 0 14px">İkisi de gerçek iş hayatında çok kullanılır. Labın içinden istediğin zaman değiştirebilirsin.</p>
+      <button class="env-card" data-e="ora" type="button"><span class="env-logo" style="--ec:${ENVS.ora.color}">ORA</span><span><b>Oracle Database 21c</b><small>SQL*Plus konsolu · Oracle SQL: FETCH FIRST, NVL, TO_CHAR, SYSDATE</small></span></button>
+      <button class="env-card" data-e="ms" type="button"><span class="env-logo" style="--ec:${ENVS.ms.color}">MS</span><span><b>Microsoft SQL Server 2022</b><small>sqlcmd konsolu · T-SQL: TOP, GETDATE, ISNULL, DATEDIFF</small></span></button></div>`);
+    const s = sheet(box);
+    $$('.env-card', box).forEach(b => b.addEventListener('click', () => { S.dbEnv = b.dataset.e; save(); s.close(); setTimeout(onPick, 180); }));
+  }
+  // Motor hatalarını seçilen sunucunun gerçek hata biçimine çevir
+  function envError(env, msg) {
+    const m = String(msg || ''); let x;
+    if (env === 'ms') {
+      const L = (n, lv, t) => `Msg ${n}, Level ${lv}, State 1, Server QUATRO-SQL01, Line 1\n${t}`;
+      if ((x = m.match(/no such table: (?:main\.)?(\S+)/i))) return L(208, 16, `Invalid object name '${x[1]}'.`);
+      if ((x = m.match(/no such column: (\S+)/i))) return L(207, 16, `Invalid column name '${x[1].replace(/^\w+\./, '')}'.`);
+      if ((x = m.match(/near "([^"]*)": syntax error/i))) return L(102, 15, `Incorrect syntax near '${x[1]}'.`);
+      if (/incomplete input/i.test(m)) return L(102, 15, 'Incorrect syntax near the end of the statement.');
+      if ((x = m.match(/ambiguous column name: (\S+)/i))) return L(209, 16, `Ambiguous column name '${x[1]}'.`);
+      if ((x = m.match(/no such function: (\S+)/i))) return L(195, 15, `'${x[1]}' is not a recognized built-in function name.`);
+      if (/misuse of aggregate|GROUP BY/i.test(m)) return L(8120, 16, 'Column is invalid in the select list because it is not contained in either an aggregate function or the GROUP BY clause.');
+      if (/UNIQUE constraint/i.test(m)) return L(2627, 14, 'Violation of UNIQUE KEY constraint. Cannot insert duplicate key.');
+      if (/NOT NULL constraint failed: (\S+)/i.test(m)) return L(515, 16, `Cannot insert the value NULL into column '${m.match(/NOT NULL constraint failed: (\S+)/i)[1]}'.`);
+      if (/timeout/i.test(m)) return 'Sqlcmd: Error: Query timeout expired.';
+      return L(50000, 16, m);
+    }
+    if ((x = m.match(/no such table: (?:main\.)?(\S+)/i))) return 'ERROR at line 1:\nORA-00942: table or view does not exist';
+    if ((x = m.match(/no such column: (\S+)/i))) return `ERROR at line 1:\nORA-00904: "${x[1].toUpperCase()}": invalid identifier`;
+    if ((x = m.match(/near "([^"]*)": syntax error/i))) return /^(from|where|group|order|having|;)$/i.test(x[1]) ? 'ERROR at line 1:\nORA-00936: missing expression' : 'ERROR at line 1:\nORA-00933: SQL command not properly ended';
+    if (/incomplete input/i.test(m)) return 'ERROR at line 1:\nORA-00921: unexpected end of SQL command';
+    if (/ambiguous column name/i.test(m)) return 'ERROR at line 1:\nORA-00918: column ambiguously defined';
+    if ((x = m.match(/no such function: (\S+)/i))) return `ERROR at line 1:\nORA-00904: "${x[1].toUpperCase()}": invalid identifier`;
+    if (/misuse of aggregate/i.test(m)) return 'ERROR at line 1:\nORA-00937: not a single-group group function';
+    if (/UNIQUE constraint/i.test(m)) return 'ERROR at line 1:\nORA-00001: unique constraint violated';
+    if (/NOT NULL constraint failed/i.test(m)) return 'ERROR at line 1:\nORA-01400: cannot insert NULL';
+    if (/timeout/i.test(m)) return 'ERROR:\nORA-01013: user requested cancel of current operation';
+    return 'ERROR at line 1:\nORA-00900: ' + m;
+  }
+  // Sonucu konsol metnine çevir (SQL*Plus / sqlcmd biçimi)
+  function envTable(env, r, max) {
+    max = max || 40;
+    const cell = (v) => v === null ? (env === 'ms' ? 'NULL' : '') : typeof v === 'number' && !Number.isInteger(v) ? String(Math.round(v * 100) / 100) : String(v);
+    const cols = r.columns.map(c => env === 'ora' ? c.toUpperCase() : c);
+    const rows = r.rows.slice(0, max).map(row => row.map(cell));
+    const wid = cols.map((c, i) => Math.min(28, Math.max(c.length, ...rows.map(x => x[i].length), 1)));
+    const cut = (s, w) => s.length > w ? s.slice(0, w - 1) + '…' : s;
+    const num = r.rows.length ? r.rows[0].map(v => typeof v === 'number') : [];
+    const fmt = (s, i) => num[i] ? cut(s, wid[i]).padStart(wid[i]) : cut(s, wid[i]).padEnd(wid[i]);
+    let out = cols.map((c, i) => fmt(c, i)).join(' ').replace(/\s+$/, '') + '\n' + wid.map(w => '-'.repeat(w)).join(' ') + '\n';
+    out += rows.map(row => row.map(fmt).join(' ').replace(/\s+$/, '')).join('\n');
+    const n = r.rows.length;
+    if (n > max) out += `\n… (+${n - max})`;
+    out += env === 'ms' ? `\n\n(${n} row${n === 1 ? '' : 's'} affected)` : n ? `\n\n${n} row${n === 1 ? '' : 's'} selected.` : 'no rows selected';
+    return out;
+  }
+  function envDML(env, sql, r) {
+    const n = r.changes || 0, k = (String(sql).trim().match(/^(\w+)/) || [, ''])[1].toLowerCase();
+    if (env === 'ms') return /^(create|drop|alter)$/.test(k) ? 'Commands completed successfully.' : `(${n} row${n === 1 ? '' : 's'} affected)`;
+    if (k === 'create') return /\bview\b/i.test(sql) ? 'View created.' : /\bindex\b/i.test(sql) ? 'Index created.' : 'Table created.';
+    if (k === 'drop') return /\bview\b/i.test(sql) ? 'View dropped.' : 'Table dropped.';
+    if (k === 'alter') return 'Table altered.';
+    const verb = { insert: 'created', update: 'updated', delete: 'deleted' }[k] || 'processed';
+    return `${n} row${n === 1 ? '' : 's'} ${verb}.`;
+  }
+  const ORA_TYPE = (t) => /int/i.test(t) ? 'NUMBER(10)' : /real|num|dec|float/i.test(t) ? 'NUMBER(12,2)' : /date|time/i.test(t) ? 'DATE' : 'VARCHAR2(60)';
+  const MS_TYPE = (t) => /int/i.test(t) ? 'int' : /real|num|dec|float/i.test(t) ? 'decimal(12,2)' : /date|time/i.test(t) ? 'datetime2' : 'nvarchar(60)';
+
   function openLab(lab) {
     if (isGuest()) { requireAccount(I18('Lablar hesabı olan kullanıcılara açık. Ücretsiz hesap oluştur; ilerlemen yeni hesabına taşınır.')); return; }
+    if (!S.dbEnv) { envPicker(() => openLab(lab)); return; }
+    const env = S.dbEnv === 'ms' ? 'ms' : 'ora', E = ENVS[env];
     const tx = labText(lab); const world = lab.world || 'hr'; const session = 'lab:' + lab.id;
     const ip = '10.10.' + (20 + lab.id.length * 7) + '.' + (100 + lab.tasks.length * 11);
+    const host = (world + '-db01').toUpperCase();
     SQ.W.open(session, world, lab.id);
     const ref = SQ.openWorld(world, lab.extra ? lab.extra() : '');
-    const expected = lab.tasks.map(t => { if (t.answer !== undefined) return t.answer; const r = SQ.run(ref, t.ans); return r.ok && r.rows[0] ? r.rows[0][0] : null; });
+    const refRes = lab.tasks.map(t => t.ans && !t.check ? SQ.run(ref, t.ans) : null);
+    // eylem görevleri: örnek çözümü temiz bir kopyada uygula, check sonucunu "istenen durum" olarak al
+    const wants = lab.tasks.map(t => { if (!t.check) return null; if (t.want !== undefined) return t.want; const tmp = SQ.openWorld(world, lab.extra ? lab.extra() : ''); try { SQ.run(tmp, t.ans); const c = SQ.run(tmp, t.check, { raw: true }); return c.ok && c.rows[0] ? c.rows[0][0] : null; } finally { tmp.close(); } });
+    const expected = lab.tasks.map((t, i) => { if (t.answer !== undefined) return t.answer; if (t.check) return wants[i]; const r = refRes[i]; return r && r.ok && r.rows[0] ? r.rows[0][0] : null; });
     const schemaDb = ref; // görev sonuna kadar şema için tutulur
     const solved = new Set(S.labs[lab.id] || []); const per = perLab(lab);
-    const segs = [['tasks', 'Görevler'], ['term', 'Terminal']].concat(lab.webapp ? [['portal', 'QPortal']] : []);
-    const ov = h(`<div class="lab-screen" style="--c:${lab.color}"><div class="l-top"><button class="x" aria-label="Labı kapat">${IC.x}</button><div style="flex:1;font-weight:900;line-height:1.2">${esc(tx.title)}<div style="font-size:12px;color:var(--c)">${esc(levelT(lab.level))} · <span class="pts"></span></div></div></div>
+    const segs = [['term', 'Konsol'], ['tasks', 'Görevler']].concat(lab.webapp ? [['portal', 'QPortal']] : []);
+    const ov = h(`<div class="lab-screen" style="--c:${lab.color}"><div class="l-top"><button class="x" aria-label="Labı kapat">${IC.x}</button><div style="flex:1;font-weight:900;line-height:1.2">${esc(tx.title)}<div style="font-size:12px;color:var(--c)">${esc(I18(levelT(lab.level)))} · <span class="pts"></span></div></div><button class="env-chip" type="button" style="--ec:${E.color}" aria-label="Sunucuyu değiştir"><span class="notr">${E.short}</span></button></div>
       <div class="seg">${segs.map(([k, t]) => `<button data-k="${k}" type="button">${t}</button>`).join('')}</div><div class="l-body"></div></div>`);
     document.body.appendChild(ov);
     pushLayer(() => { ov.remove(); schemaDb.close(); SQ.W.close(session); go(tab); });
     $('.x', ov).addEventListener('click', closeTop);
+    $('.env-chip', ov).addEventListener('click', () => { envPicker(() => { closeTop(); setTimeout(() => openLab(lab), 120); }); });
     const body = $('.l-body', ov);
     const pts = () => { $('.pts', ov).textContent = `${solved.size}/${lab.tasks.length} · ${solved.size * per} puan`; };
     pts();
     const wd = SQ.worldById(world);
+    const kind = (t) => t.choices ? 'choice' : t.check ? 'state' : t.ans ? 'query' : 'flag';
+    const showSql = (sql) => env === 'ms' ? SQ.toMS(sql) : sql;
+    const hintOf = (i) => { let hn = tx.hint(i) || ''; if (env === 'ms') { if (/user_tables/i.test(hn)) hn = 'select count(*) from sys.tables'; else if (/\b(limit|nvl|substr|length|to_char|\|\|)/i.test(hn)) hn = SQ.toMS(hn); } return hn; };
+    const nextOpen = () => lab.tasks.findIndex((t, i) => !solved.has(i));
+
+    /* ---- Görevler paneli: senaryo + görev listesi + çözüm notları ---- */
     const panes = {};
-    panes.tasks = h(`<div><div class="machine"><span class="dot"></span><span>Makine çalışıyor · IP ${ip}</span></div><div class="card story" style="margin-bottom:14px"><div class="story-host">${UI.host(wd, 52)}<b>${esc(wd.host && wd.host.name ? wd.host.name : 'Quatro')}</b></div>${tx.story}</div><div class="tl"></div><div class="wu"></div>
-      <button class="btn small ghost rs" type="button" style="margin-top:6px">${IC.reset} Makineyi sıfırla</button></div>`);
+    panes.tasks = h(`<div><div class="machine"><span class="dot"></span><span>${esc(host)} · ${esc(E.name)} · ${ip}</span></div><div class="card story" style="margin-bottom:14px"><div class="story-host">${UI.host(wd, 52)}<b>${esc(wd.host && wd.host.name ? wd.host.name : 'Quatro')}</b></div>${tx.story}</div>
+      <p class="sub" style="margin:0 0 10px;font-size:13.5px">Cevap yazmazsın. Konsolda doğru komutu çalıştırdığında görev kendiliğinden tamamlanır.</p><div class="tl"></div><div class="wu"></div>
+      <button class="btn small ghost rs" type="button" style="margin-top:6px">${IC.reset} Sunucuyu sıfırla</button></div>`);
     const writeup = () => {
       if (solved.size !== lab.tasks.length) { $('.wu', panes.tasks).innerHTML = ''; return; }
-      $('.wu', panes.tasks).innerHTML = `<div class="card writeup"><h3 style="margin:0 0 6px">${IC.cert} Çözüm notları</h3><p class="sub" style="margin:0 0 10px">Her görevi çözen örnek sorgular. Her satırın üstünde o satırın ne yaptığı yazıyor; kendi çözümünle karşılaştır.</p>${lab.tasks.map((t, i) => `<div class="wu-i"><b>Görev ${i + 1}</b>${t.ans ? `<pre class="codeblock">${hl(NOTE.annotate(t.ans, 'sql'))}</pre>` : t.writeup ? `<pre class="codeblock">${esc(t.writeup)}</pre>` : ''}</div>`).join('')}</div>`;
+      $('.wu', panes.tasks).innerHTML = `<div class="card writeup"><h3 style="margin:0 0 6px">${IC.cert} Çözüm notları</h3><p class="sub" style="margin:0 0 10px">Her görevi çözen örnek komutlar (${esc(E.name)}). Her satırın üstünde o satırın ne yaptığı yazıyor; kendi çözümünle karşılaştır.</p>${lab.tasks.map((t, i) => `<div class="wu-i"><b>Görev ${i + 1}</b>${t.ans ? `<pre class="codeblock">${hl(NOTE.annotate(showSql(t.ans), 'sql'))}</pre>` : t.writeup ? `<pre class="codeblock">${esc(t.writeup)}</pre>` : ''}</div>`).join('')}</div>`;
     };
+    const taskEls = [];
     lab.tasks.forEach((t, i) => {
-      const done = solved.has(i);
-      const el = h(`<div class="task ${done ? 'solved' : ''}"><div class="tn"><span class="tt">GÖREV ${i + 1}${done ? ' · ÇÖZÜLDÜ' : ''}</span><span>${per} puan</span></div><p>${tx.q(i)}</p></div>`);
-      if (t.choices) {
+      const done = solved.has(i); const k = kind(t);
+      const tag = { query: 'SORGU', state: 'EYLEM', flag: 'BAYRAK', choice: 'SEÇİM' }[k];
+      const el = h(`<div class="task ${done ? 'solved' : ''}"><div class="tn"><span class="tt">GÖREV ${i + 1} · ${tag}${done ? ' · TAMAM' : ''}</span><span>${per} puan</span></div><p>${tx.q(i)}</p><div class="tres">${done && k !== 'choice' && k !== 'state' && expected[i] != null ? `<code class="notr">→ ${esc(String(expected[i]))}</code>` : ''}</div></div>`);
+      if (k === 'choice') {
         const o = h('<div class="opts"></div>'); const ch = tx.choices(i); const ci = t.choices.indexOf(t.answer);
-        ch.forEach((c, k) => { const b = h(`<button class="opt ${done && k === ci ? 'sel' : ''}" type="button">${esc(c)}</button>`); b.addEventListener('click', () => { if (solved.has(i)) return; if (k === ci) { b.classList.add('sel'); win(i, el); } else { sndBad(); b.style.borderColor = 'var(--bad)'; } }); o.appendChild(b); });
+        ch.forEach((c, kk) => { const b = h(`<button class="opt ${done && kk === ci ? 'sel' : ''}" type="button">${esc(c)}</button>`); b.addEventListener('click', () => { if (solved.has(i)) return; if (kk === ci) { b.classList.add('sel'); win(i); } else { sndBad(); b.style.borderColor = 'var(--bad)'; setTimeout(() => { b.style.borderColor = ''; }, 900); } }); o.appendChild(b); });
         el.appendChild(o);
-      } else {
-        const a = h(`<form class="ans"><input placeholder="Cevap" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Görev ${i + 1}" ${done ? `value="${esc(expected[i])}" readonly` : ''}><button class="btn small" type="submit" ${done ? 'disabled' : ''}>Gönder</button></form>`);
-        a.addEventListener('submit', (ev) => {
-          ev.preventDefault(); if (solved.has(i)) return;
-          const inp = $('input', a);
-          if (ansMatch(inp.value, expected[i])) { inp.value = expected[i]; inp.readOnly = true; $('button', a).disabled = true; win(i, el); }
-          else { sndBad(); inp.style.borderColor = 'var(--bad)'; setTimeout(() => { inp.style.borderColor = ''; }, 900); toast('Yanlış cevap. Terminalde tekrar dene.'); }
-        });
+      } else if (k === 'flag') {
+        const a = h(`<form class="ans"><input placeholder="Bayrak: QSQL{…}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Görev ${i + 1}" ${done ? `value="${esc(expected[i])}" readonly` : ''}><button class="btn small" type="submit" ${done ? 'disabled' : ''}>Gönder</button></form>`);
+        a.addEventListener('submit', (ev) => { ev.preventDefault(); if (solved.has(i)) return; const inp = $('input', a); if (ansMatch(inp.value, expected[i])) { inp.readOnly = true; $('button', a).disabled = true; win(i); } else { sndBad(); inp.style.borderColor = 'var(--bad)'; setTimeout(() => { inp.style.borderColor = ''; }, 900); toast('Bu bayrak değil. Portalda tekrar dene.'); } });
         el.appendChild(a);
+      } else if (!done) {
+        const go2 = h(`<button class="btn small ghost" type="button" style="margin-top:4px">${IC.term} Konsolda çöz</button>`); go2.addEventListener('click', () => show('term')); el.appendChild(go2);
       }
-      const hint = tx.hint(i);
+      const hint = hintOf(i);
       if (hint && !done) { const hb = h(`<button class="hint" type="button">${IC.bulb} İpucu göster</button>`); hb.addEventListener('click', () => { hb.outerHTML = `<div class="hint"><span>İpucu:</span> <code>${esc(hint)}</code></div>`; }); el.appendChild(hb); }
-      $('.tl', panes.tasks).appendChild(el);
+      taskEls[i] = el; $('.tl', panes.tasks).appendChild(el);
     });
-    function win(i, el) {
-      solved.add(i); S.labs[lab.id] = [...solved]; sndOk(); addXp(per >= 30 ? 8 : 5); quest('lab', 1); S.gems += 3; save(); renderTop();
-      el.classList.add('solved'); $('.tt', el).textContent = `GÖREV ${i + 1} · ÇÖZÜLDÜ`; const hn = $('.hint', el); hn && hn.remove();
-      pts();
-      if (solved.size === lab.tasks.length) { S.labWins++; S.gems += 30; save(); writeup(); setTimeout(() => celebrate('Lab tamamlandı!', `+${lab.points} puan, +30 çip. Çözüm notları açıldı.`), 300); }
+    function win(i) {
+      if (solved.has(i)) return;
+      solved.add(i); S.labs[lab.id] = [...solved]; S.envSolved = Object.assign({}, S.envSolved, { [env]: 1 }); sndOk(); addXp(per >= 30 ? 8 : 5); quest('lab', 1); S.gems += 3; save(); renderTop(); setTimeout(() => awards('lab'), 2600);
+      const el = taskEls[i]; el.classList.add('solved'); $('.tt', el).textContent = $('.tt', el).textContent.replace(/( · TAMAM)?$/, ' · TAMAM'); $$('.hint, .btn.ghost', el).forEach(x => x.remove());
+      if (kind(lab.tasks[i]) !== 'choice' && kind(lab.tasks[i]) !== 'state' && expected[i] != null) $('.tres', el).innerHTML = `<code class="notr">→ ${esc(String(expected[i]))}</code>`;
+      pts(); objective();
+      if (solved.size === lab.tasks.length) { S.labWins++; S.gems += 30; save(); writeup(); log(`<div class="c-win">✔ ${esc(I18('Tüm görevler tamam. Çözüm notları Görevler sekmesinde açıldı.'))}</div>`); setTimeout(() => celebrate('Lab tamamlandı!', `+${lab.points} puan, +30 çip. Çözüm notları açıldı.`), 300); }
       else toast(`+${per} puan`);
     }
-    $('.rs', panes.tasks).addEventListener('click', async () => { await SQ.W.open(session, world, lab.id); toast('Makine sıfırlandı: tablolar ilk hâline döndü.'); });
+    $('.rs', panes.tasks).addEventListener('click', async () => { await SQ.W.open(session, world, lab.id); log(`<div class="c-sys">${esc(env === 'ms' ? 'Database restored. (QUATRO-SQL01)' : 'Database restored to restore point LAB_START.')}</div>`); toast('Sunucu sıfırlandı: tablolar ilk hâline döndü.'); });
     writeup();
-    panes.term = h(`<div><div class="machine"><span class="dot"></span><span>${esc('analyst@' + ip + ':~$')} sql</span></div><div class="eh"></div><div class="ed-tools"><button class="btn small sig" type="button">${IC.play} Çalıştır</button><button class="btn small ghost" type="button">${IC.wand} Biçimlendir</button><button class="btn small ghost" type="button">${IC.table} Şema</button></div><div class="out"></div></div>`);
-    const startSql = lab.id === 'bordro' ? 'select * from payroll' : lab.id === 'gece' ? 'select * from access_logs' : lab.id === 'not' ? 'select * from grade_audit' : 'select * from ' + (wd.tables[0] || 'user_tables');
+
+    /* ---- Konsol: SQL*Plus / sqlcmd ---- */
+    panes.term = h(`<div class="con-wrap"><div class="obj"></div><div class="console con" role="log" aria-live="polite"></div><div class="eh"></div><div class="ed-tools"><button class="btn small sig" type="button">${IC.play} Çalıştır</button><button class="btn small ghost" type="button">${IC.wand} Biçimlendir</button><button class="btn small ghost" type="button">${IC.table} Şema</button><button class="btn small ghost" type="button">Temizle</button></div></div>`);
+    const con = $('.con', panes.term);
+    const log = (html) => { con.insertAdjacentHTML('beforeend', html); while (con.children.length > 80) con.firstElementChild.remove(); con.scrollTop = con.scrollHeight; };
+    const echo = (sql) => { const ls = String(sql).replace(/\s+$/, '').split('\n'); return env === 'ms' ? ls.map((l, k) => `${k + 1}> ${l}`).join('\n') + `\n${ls.length + 1}> GO` : ls.map((l, k) => (k ? String(k + 1).padStart(3) + '  ' : 'SQL> ') + l).join('\n'); };
+    const banner = env === 'ms'
+      ? `Sqlcmd: connected to ${host} (${ip}), Microsoft SQL Server 2022 (RTM) - 16.0 · Developer Edition\nDatabase: ${world.toUpperCase()}_DB · Login: analyst\nType :help for commands.`
+      : `SQL*Plus: Release 21.0.0.0.0 - Production\n\nConnected to:\nOracle Database 21c Enterprise Edition Release 21.0.0.0.0 - Production\nHost: ${host} (${ip}) · User: ANALYST\nType HELP for commands.`;
+    log(`<pre class="c-ban">${esc(banner)}</pre>`);
+    const objective = () => {
+      const i = nextOpen(); const o = $('.obj', panes.term);
+      if (i < 0) { o.innerHTML = `<div class="obj-in done"><b>${esc(I18('Tüm görevler tamam'))}</b><span>${solved.size}/${lab.tasks.length}</span></div>`; return; }
+      const t = lab.tasks[i]; const k = kind(t);
+      const dots = lab.tasks.map((x, j) => `<i class="${solved.has(j) ? 'ok' : j === i ? 'cur' : ''}"></i>`).join('');
+      o.innerHTML = `<div class="obj-in"><div class="obj-h"><span>GÖREV ${i + 1}/${lab.tasks.length}</span><span class="dots">${dots}</span></div><p>${tx.q(i)}</p><div class="obj-f">${k === 'state' ? `<small>${esc(I18('Eylem: komutu çalıştır, veritabanı doğru hâle gelince görev biter.'))}</small>` : k === 'query' ? `<small>${esc(I18('Sorgu: sonucu doğru çıkan komutu çalıştır.'))}</small>` : `<small>${esc(I18('Bu görev Görevler sekmesinde.'))}</small>`}<button class="link oh" type="button">${IC.bulb} İpucu</button></div></div>`;
+      $('.oh', o).addEventListener('click', () => { const hn = hintOf(i); if (hn) log(`<div class="c-q">${UI.mascot('think', 22)}<span>${esc(I18('İpucu'))}: <code class="notr">${esc(hn)}</code></span></div>`); });
+      if (k === 'flag' || k === 'choice') { const g = h(`<button class="link" type="button">${esc(I18('Görevlere git'))}</button>`); g.addEventListener('click', () => show('tasks')); $('.obj-f', o).appendChild(g); }
+    };
+    objective();
+    const startSql = lab.id === 'bordro' ? 'select * from payroll' : lab.id === 'gece' ? 'select * from access_logs' : lab.id === 'not' ? 'select * from grade_audit' : env === 'ms' ? 'select name from sys.tables' : 'select table_name from user_tables';
     const labTables = () => { try { return schemaDb.exec("select name from sqlite_master where type='table' and name not in ('dual') order by name")[0].values.map(r => r[0]); } catch (e) { return wd.tables; } };
     const ed = editor($('.eh', panes.term), startSql, { tables: labTables, db: () => schemaDb, onRun: () => run() });
-    const run = async () => { const out = $('.out', panes.term); out.innerHTML = '<div class="running">…</div>'; const r = await SQ.W.run(session, ed.get()); out.innerHTML = resultHTML(r, 100); S.runs++; quest('runs', 1); save(); };
+    const HELP = env === 'ms'
+      ? 'Komutlar: T-SQL sorguları (SELECT TOP 5 …), sp_help tablo, SELECT name FROM sys.tables, cls (ekranı temizle).'
+      : 'Komutlar: SQL sorguları, DESC tablo, SELECT table_name FROM user_tables, SHOW USER, CLEAR SCREEN.';
+    async function special(q) {
+      const s = q.trim().replace(/;$/, '');
+      if (/^(cls|clear|cl scr|clear screen|:cls|!!cls)$/i.test(s)) { con.innerHTML = ''; return true; }
+      if (/^(help|:help|\?)$/i.test(s)) { log(`<div class="c-q">${UI.mascot('happy', 22)}<span>${esc(I18(HELP))}</span></div>`); return true; }
+      if (/^show\s+user$/i.test(s)) { log(`<pre class="c-in">${esc(echo(q))}</pre><pre class="c-out">USER is "ANALYST"</pre>`); return true; }
+      if (/^(commit|rollback)$/i.test(s)) { log(`<pre class="c-in">${esc(echo(q))}</pre><pre class="c-out">${env === 'ms' ? 'Commands completed successfully.' : s.toLowerCase() === 'commit' ? 'Commit complete.' : 'Rollback complete.'}</pre>`); return true; }
+      if (/^(set|column|col|spool|ttitle|btitle|break|compute)\s/i.test(s) && env === 'ora') { log(`<pre class="c-in">${esc(echo(q))}</pre>`); return true; }
+      if (/^(exit|quit|:quit)$/i.test(s)) { log(`<pre class="c-in">${esc(echo(q))}</pre><pre class="c-out">${env === 'ms' ? '' : 'Disconnected from Oracle Database 21c.'}</pre>`); setTimeout(closeTop, 400); return true; }
+      const dm = s.match(/^desc(?:ribe)?\s+([\w$]+)$/i);
+      if (dm && env === 'ora') {
+        const r = await SQ.W.run(session, `select name, "notnull", type, pk from pragma_table_info('${dm[1].toLowerCase()}')`, true);
+        if (!r.ok || !r.rows.length) { log(`<pre class="c-in">${esc(echo(q))}</pre><pre class="c-err">ERROR:\nORA-04043: object ${esc(dm[1].toUpperCase())} does not exist</pre>`); return true; }
+        const w = Math.max(4, ...r.rows.map(x => x[0].length)) + 2;
+        const txt = ' ' + 'Name'.padEnd(w) + 'Null?    Type\n ' + '-'.repeat(w - 1) + ' -------- ----------------\n' + r.rows.map(x => ' ' + x[0].toUpperCase().padEnd(w) + (x[1] || x[3] ? 'NOT NULL ' : '         ') + ORA_TYPE(x[2])).join('\n');
+        log(`<pre class="c-in">${esc(echo(q))}</pre><pre class="c-out">${esc(txt)}</pre>`); return true;
+      }
+      return false;
+    }
+    let fails = 0;
+    async function verify(r) {
+      const open = lab.tasks.map((t, i) => i).filter(i => !solved.has(i));
+      for (const i of open) {
+        const t = lab.tasks[i]; const k = kind(t);
+        if (k === 'query' && r.ok && r.columns.length && refRes[i] && refRes[i].ok) { const c = SQ.compare(r, refRes[i], t.ans); if (c.ok) { log(`<div class="c-win">✔ ${esc(I18('Görev'))} ${i + 1} ${esc(I18('tamamlandı'))} <code class="notr">→ ${esc(String(expected[i]))}</code></div>`); win(i); } }
+        else if (k === 'state') { const c = await SQ.W.run(session, t.check, true); const v = c.ok && c.rows[0] ? c.rows[0][0] : undefined; const w = wants[i]; if (v !== undefined && v !== null && (ansMatch(String(v), String(w)) || (t.tol && Math.abs(+v - +w) <= t.tol))) { log(`<div class="c-win">✔ ${esc(I18('Görev'))} ${i + 1} ${esc(I18('tamamlandı: veritabanı istenen hâle geldi.'))}</div>`); win(i); } }
+      }
+    }
+    const run = async () => {
+      const q = ed.get(); if (!q.trim()) return;
+      if (await special(q)) return;
+      log(`<pre class="c-in">${esc(echo(q))}</pre>`);
+      const r = await SQ.W.run(session, q, false, env);
+      S.runs++; quest('runs', 1); save();
+      if (!r.ok) {
+        fails++; log(`<pre class="c-err">${esc(envError(env, r.error))}</pre>`);
+        if (r.hint && r.hint !== r.error) log(`<div class="c-q">${UI.mascot('think', 22)}<span>${esc(r.hint)}</span></div>`);
+        if (fails === 3) { const i = nextOpen(); const hn = i >= 0 ? hintOf(i) : ''; if (hn) log(`<div class="c-q">${UI.mascot('happy', 22)}<span>${esc(I18('Takıldıysan ipucu'))}: <code class="notr">${esc(hn)}</code></span></div>`); }
+        return;
+      }
+      fails = 0;
+      log(`<pre class="c-out">${esc(r.columns.length ? envTable(env, r) : envDML(env, q, r))}</pre>`);
+      const before = solved.size; await verify(r);
+      if (solved.size === before && r.columns.length) { const i = nextOpen(); const t = lab.tasks[i]; if (t && kind(t) === 'query' && refRes[i] && refRes[i].ok && r.rows.length && r.rows.length !== refRes[i].rows.length && refRes[i].rows.length <= 3) log(`<div class="c-q">${UI.mascot('think', 22)}<span>${esc(I18('Yaklaştın. Görevin beklediği satır sayısı'))}: ${refRes[i].rows.length} · ${esc(I18('senin sonucun'))}: ${r.rows.length}</span></div>`); }
+    };
     const tb = $$('.ed-tools button', panes.term);
-    tb[0].addEventListener('click', run); tb[1].addEventListener('click', () => ed.set(UI.format(ed.get()))); tb[2].addEventListener('click', () => schemaSheet(schemaDb));
+    tb[0].addEventListener('click', run); tb[1].addEventListener('click', () => ed.set(UI.format(ed.get()))); tb[2].addEventListener('click', () => schemaSheet(schemaDb)); tb[3].addEventListener('click', () => { con.innerHTML = ''; });
     if (lab.webapp) {
       panes.portal = h(`<div><div class="portal"><div class="ph"><span>QPortal · Personel Girişi</span><span style="opacity:.6">v0.9</span></div>
         <form class="pb lg"><label for="pu">Kullanıcı adı</label><input id="pu" autocomplete="off" autocapitalize="off" spellcheck="false"><label for="pp">Şifre</label><input id="pp" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="pbtn" type="submit">Giriş yap</button><div class="lmsg"></div></form>
@@ -1536,13 +1808,15 @@
         m.innerHTML = r.rows.length ? `<div style="display:grid;gap:6px">${r.rows.map(x => `<div class="msg" style="background:#e8ecf7;display:flex;justify-content:space-between;gap:10px"><span style="overflow-wrap:anywhere">${esc(x[0])}</span><b>${esc(x[1])} ₺</b></div>`).join('')}</div>` : '<div class="msg no">Ürün bulunamadı.</div>';
       });
     }
-    const show = (k) => { $$('.seg button', ov).forEach(b => b.classList.toggle('on', b.dataset.k === k)); body.innerHTML = ''; body.appendChild(panes[k]); body.scrollTop = 0; };
+    const show = (k) => { $$('.seg button', ov).forEach(b => b.classList.toggle('on', b.dataset.k === k)); body.innerHTML = ''; body.appendChild(panes[k]); body.scrollTop = 0; if (k === 'term') con.scrollTop = con.scrollHeight; };
     $$('.seg button', ov).forEach(b => b.addEventListener('click', () => show(b.dataset.k)));
     const boot = h(`<div class="boot"></div>`); body.appendChild(boot);
     $$('.seg button', ov).forEach(b => { b.disabled = true; });
-    const lines = ['[*] Sanal makine başlatılıyor…', `[*] ${LT(wd.title)} veritabanı yükleniyor`, lab.extra ? '[*] Vaka tabloları bağlanıyor…' : '[*] Kullanıcı yetkileri ayarlanıyor…', `[+] Makine hazır: ${ip}`, '[+] Bağlantı kuruldu. İyi avlar.'];
+    const lines = env === 'ms'
+      ? ['[*] Booting virtual machine…', `[*] ${host}: starting service MSSQLSERVER`, `[*] attaching database ${world.toUpperCase()}_DB`, lab.extra ? '[*] loading case records…' : '[*] granting login permissions…', `[+] server ready: ${ip},1433`, '[+] sqlcmd connected. Good hunting.']
+      : ['[*] Booting virtual machine…', `[*] ${host}: starting Oracle instance ORCLCDB`, `[*] mounting schema ${world.toUpperCase()}`, lab.extra ? '[*] loading case records…' : '[*] granting user privileges…', `[+] listener ready: ${ip}:1521`, '[+] SQL*Plus connected. Good hunting.'];
     let k = 0;
-    const tick = () => { if (!document.body.contains(ov)) return; if (k < lines.length) { boot.innerHTML += `<div>${esc(lines[k++])}</div>`; setTimeout(tick, 200); } else { $$('.seg button', ov).forEach(b => { b.disabled = false; }); show('tasks'); } };
+    const tick = () => { if (!document.body.contains(ov)) return; if (k < lines.length) { boot.innerHTML += `<div>${esc(lines[k++])}</div>`; setTimeout(tick, 170); } else { $$('.seg button', ov).forEach(b => { b.disabled = false; }); show(solved.size && solved.size < lab.tasks.length ? 'term' : 'tasks'); } };
     tick();
   }
 
@@ -1666,6 +1940,9 @@
       ['Döngü ustası', 'Python’da Orta seviyeyi bitir.', cdone('python', 1), IC.py], ['Python uzmanı', 'Python’da bütün seviyeleri bitir.', tdone('python'), IC.py],
       ['Merhaba C#', 'C#’ta Başlangıç seviyesini bitir.', cdone('csharp', 0), IC.cs], ['Sınıf kurucu', 'C#’ta Orta seviyeyi bitir.', cdone('csharp', 1), IC.cs], ['C# uzmanı', 'C#’ta bütün seviyeleri bitir.', tdone('csharp'), IC.cs],
       ['Haftanın yıldızı', 'Bir haftalık görevin hepsini tamamla.', (S.wqDone || 0) >= 1, IC.trophy], ['Projelerim', 'Konsolda bir projeni kaydet.', (S.projects || []).length >= 1, IC.save],
+      ['Yılbaşı gecesi', '31 Aralık’ta saat 23:00 ile 00:00 arasında uygulamaya gir.', !!(S.ach || {}).yilbasi, IC.star], ['Yeni yıl', '1 Ocak’ta bir ders bitir.', !!(S.ach || {}).yeniyil, IC.star], ['Cadılar bayramı', '31 Ekim’de uygulamaya gir.', !!(S.ach || {}).cadilar, IC.star], ['Kış ruhu', 'Aralık ayında 10 ders bitir.', !!(S.ach || {}).kisruhu, IC.star],
+      ['Gece kuşu', 'Gece 00:00 ile 05:00 arasında bir ders bitir.', !!(S.ach || {}).gecekusu, IC.star], ['Erken kalkan', 'Sabah 05:00 ile 08:00 arasında bir ders bitir.', !!(S.ach || {}).erkenkus, IC.star], ['30 gün seri', '30 gün üst üste ders yap.', S.best >= 30, IC.pulse],
+      ['Uzman avcısı', 'Bir Uzman seviyesi labı bitir.', allLabs().some(l => l.level === 'Uzman' && (S.labs[l.id] || []).length === l.tasks.length), IC.crown], ['İki sunucu', 'Hem Oracle’da hem SQL Server’da lab görevi çöz.', !!(S.envSolved && S.envSolved.ora && S.envSolved.ms), IC.globe],
       ['Proje kurucu', 'İlk mini projeni tamamla.', Object.keys(S.projDone || {}).length >= 1, IC.rocket], ['Konsol kurdu', 'Konsolda 30 kez kod çalıştır.', (S.codeRuns || 0) >= 30, IC.code], ['Gezgin', 'Altı veritabanının hepsinde lab bitir.', SQ.WORLDS.every(w => allLabs().some(l => l.world === w.id && (S.labs[l.id] || []).length === l.tasks.length)), IC.map]
     ];
   }
@@ -1682,10 +1959,10 @@
     const joined = new Date(P.created || Date.now()).toLocaleDateString({ tr: 'tr-TR', en: 'en-GB', de: 'de-DE' }[SQ.lang] || 'tr-TR', { month: 'long', year: 'numeric' });
     const cloudOn = !!(window.CLOUD && CLOUD.user);
     const w = h(`<div class="wrap">
-      <div class="pcard"><div class="pav-wrap"><div class="pav3" title="Döndürmek için sürükle, el sallaması için dokun"></div><button class="pav-ed" type="button" aria-label="Avatarı düzenle">${IC.edit}</button></div>
+      <div class="pcard pbg-${esc(S.pbg || 'none')}"><i class="pbg-fx" aria-hidden="true"></i><div class="pav-wrap"><div class="pav3" title="Döndürmek için sürükle, el sallaması için dokun"></div><button class="pav-ed" type="button" aria-label="Avatarı düzenle">${IC.edit}</button></div>
         <div class="pinfo"><h2>${esc(P.name)}</h2><div class="mute">@${esc(P.username)}</div><div class="tags"><span>${IC.calendar}${esc(joined)}</span><span>${isGuest() ? IC.shield + esc(I18('Misafir')) : cloudOn ? IC.cloud + esc(I18('Senkron açık')) : IC.cloud + esc(I18('Çevrimdışı'))}</span></div></div>
         <div class="lvbox"><div class="lvl-top"><b>Seviye ${L.lv} · ${esc(rank())}</b><span>${L.cur}/${L.need} XP</span></div><div class="q-bar big"><i style="width:${L.cur / L.need * 100}%"></i></div></div>
-        <div class="pbtns"><button class="btn small ghost ed" type="button">${IC.edit} Düzenle</button><button class="btn small ghost sw" type="button">${IC.users} ${isGuest() ? 'Hesap oluştur' : 'Hesabım'}</button><button class="btn small ghost lgb" type="button">${IC.trophy} Lig</button></div></div>
+        <div class="pbtns"><button class="btn small ghost ed" type="button">${IC.edit} Düzenle</button><button class="btn small ghost sw" type="button">${IC.users} ${isGuest() ? 'Hesap oluştur' : 'Hesabım'}</button><button class="btn small ghost lgb" type="button">${IC.trophy} Lig</button><button class="btn small ghost rwb" type="button">${IC.crown} Ödüller</button></div></div>
       <div class="track-xp">${myTracks().map(id => { const t = TRACK(id); return `<div style="--c:${t.color}"><b>${S.trackXp[id] || 0}</b><small>${esc(t.name)} XP</small></div>`; }).join('')}</div>
       ${S.xp === 0 ? `<div class="card empty-stats">${UI.mascot('think', 64)}<div><b>${esc(I18('İstatistiklerin burada belirecek'))}</b><p class="sub" style="margin:4px 0 0">${esc(I18('İlk dersini bitir; serin, XP’n ve doğruluk oranın burada görünür.'))}</p></div></div>` : ''}
       <div class="stats" ${S.xp === 0 ? 'hidden' : ''}>
@@ -1710,6 +1987,7 @@
     UI.avatarLive($('.pav3', w), P.avatar, 120, { wave: true, label: avDesc(P.avatar) });
     $('.pav-ed', w).addEventListener('click', () => editProfile(true));
     $('.ed', w).addEventListener('click', () => editProfile(false));
+    $('.rwb', w).addEventListener('click', () => { sndTap(); rewardsSheet(); });
     $('.sw', w).addEventListener('click', () => window.CLOUD ? CLOUD.accountSheet() : requireAccount());
     $('.lgb', w).addEventListener('click', () => go('league'));
     myTracks().forEach(id => {
@@ -1717,7 +1995,7 @@
       const row = h(`<div class="cert-card" style="--c:${t.color}">${IC.cert}<div style="flex:1"><b>${esc(t.name)}</b><p class="sub" style="margin:2px 0 0;font-size:13.5px">${ok ? 'Sertifikan hazır!' : `${dn}/${l2.length} ders tamam.`}</p></div><button class="btn small ${ok ? '' : 'ghost'}" type="button" ${ok ? '' : 'disabled'}>Gör</button></div>`);
       $('button', row).addEventListener('click', () => certificate(id)); $('.certs', w).appendChild(row);
     });
-    B.forEach(([n, d, on, ic]) => { const b = h(`<button class="badge ${on ? 'on' : ''}" type="button"><div class="b">${ic}</div>${esc(n)}</button>`); b.addEventListener('click', () => { const box = h(`<div style="text-align:center"><div class="badge ${on ? 'on' : ''}" style="border:0;background:none"><div class="b" style="width:80px;height:80px">${ic}</div></div><h3 style="margin:6px 0">${esc(n)}</h3><p class="sub">${esc(d)}</p><b style="color:${on ? 'var(--good)' : 'var(--dim)'}">${on ? 'Kazanıldı' : 'Henüz kazanılmadı'}</b></div>`); sheet(box); }); $('.badges', w).appendChild(b); });
+    B.forEach(([n, d, on, ic]) => { const b = h(`<button class="badge ${on ? 'on' : ''} ${RW[n] ? 'rw' : ''}" type="button"><div class="b">${ic}</div>${esc(n)}</button>`); b.addEventListener('click', () => { const box = h(`<div style="text-align:center"><div class="badge ${on ? 'on' : ''}" style="border:0;background:none"><div class="b" style="width:80px;height:80px">${ic}</div></div><h3 style="margin:6px 0">${esc(n)}</h3><p class="sub">${esc(d)}</p><b style="color:${on ? 'var(--good)' : 'var(--dim)'}">${on ? 'Kazanıldı' : 'Henüz kazanılmadı'}</b>${RW[n] ? `<p class="rw-note">${IC.crown} ${esc(I18('Ödül'))}: ${RW[n].map(k => esc(I18(rwName(k)))).join(', ')}</p>` : ''}</div>`); sheet(box); }); $('.badges', w).appendChild(b); });
     // Ayarlar
     const st = $('.settings', w); const set = P.set;
     const tog = (label, key, desc) => { const r = h(`<div class="toggle"><span>${label}${desc ? `<small>${desc}</small>` : ''}</span><button class="sw-t ${set[key] ? 'on' : ''}" type="button" role="switch" aria-checked="${!!set[key]}" aria-label="${esc(label)}"><i></i></button></div>`); $('button', r).addEventListener('click', () => { set[key] = !set[key]; saveAcc(); applySettings(); go('me'); }); st.appendChild(r); };
@@ -1906,14 +2184,14 @@
       $$('.nav button').forEach(b => { b.insertAdjacentHTML('afterbegin', IC[b.dataset.i]); b.addEventListener('click', () => { closeAll(); go(b.dataset.t); sndTap(); }); });
       $('#stats').addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a; if (a === 'shop') shop(); else if (a === 'streak') streakSheet(); else if (a === 'track') trackSheet(); else if (a === 'me') { closeAll(); go('me'); } });
       $('.brand').addEventListener('click', () => { closeAll(); go('home'); });
-      setInterval(renderTop, 60e3);
+      setInterval(() => { renderTop(); awards('tick'); }, 60e3);
     }
-    renderTop(); go('home');
+    renderTop(); go('home'); setTimeout(() => awards('open'), 1800);
     if (window.CODE && CON(curTrack().lang)) setTimeout(() => CODE.warm(curTrack().lang), 1500);
   }
   async function logout() { closeAll(); if (window.CLOUD && P && P.cloud) await CLOUD.signOut(); P = null; ACC.cur = null; saveAcc(); welcome(); }
   const ERRLOG = [];
-  window.APP_VERSION = '1.0.0';
+  window.APP_VERSION = '1.1.0';
   window.addEventListener('error', (e) => { if (window.CLOUD && e.message) CLOUD.reportError(e.message, (e.error && e.error.stack) || ((e.filename || '').split('/').pop() + ':' + (e.lineno || '')), tab); ERRLOG.push(new Date().toISOString() + ' ' + (e.message || '') + ' @' + (e.filename || '').split('/').pop() + ':' + (e.lineno || '')); if (ERRLOG.length > 30) ERRLOG.shift(); try { localStorage.setItem('sqllab_errlog', JSON.stringify(ERRLOG)); } catch (x) { } });
   window.addEventListener('unhandledrejection', (e) => { const rm = String(e.reason && e.reason.message || e.reason); if (window.CLOUD && !/fetch|network|load failed/i.test(rm)) CLOUD.reportError('promise: ' + rm, e.reason && e.reason.stack, tab); ERRLOG.push(new Date().toISOString() + ' promise: ' + String(e.reason && e.reason.message || e.reason)); if (ERRLOG.length > 30) ERRLOG.shift(); try { localStorage.setItem('sqllab_errlog', JSON.stringify(ERRLOG)); } catch (x) { } });
   SQ.onWorkerReset = () => toast('Sorgu çok uzun sürdü ve durduruldu; çalışma ortamı yeniden başlatıldı.');

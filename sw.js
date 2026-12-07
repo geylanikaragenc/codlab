@@ -1,8 +1,8 @@
 /* Çevrimdışı çalışma: tüm dosyalar önbelleğe alınır. Sürüm değişince eski önbellek silinir. */
-const V = 'codlab-v-1.0.0-264687d6d5'; // derlemede (npm run build) sürüm + içerik özetiyle değiştirilir
+const V = 'codlab-v-1.1.0-1ff24bdd3b'; // derlemede (npm run build) sürüm + içerik özetiyle değiştirilir
 const FILES = ['./', 'index.html', 'gizlilik.html', 'kosullar.html', 'lisanslar.html', 'css/app.css', 'manifest.webmanifest',
   'vendor/sql-wasm.js', 'vendor/sql-wasm.wasm', 'vendor/supabase.js', 'vendor/skulpt.min.js', 'vendor/skulpt-stdlib.js', 'vendor/quatro3d.js',
-  'js/codlab.min.js', 'js/codeworker.js', 'js/csharp.js', 'js/pyworker.js', 'js/worker.js', 'js/hrdb.js', 'js/oracle.js', 'js/engine.js', 'js/worlds.js', 'js/labs.js', 'js/labs_more.js',
+  'js/codlab.min.js', 'js/codeworker.js', 'js/csharp.js', 'js/pyworker.js', 'js/worker.js', 'js/hrdb.js', 'js/oracle.js', 'js/engine.js', 'js/worlds.js', 'js/labs.js', 'js/labs_more.js', 'js/mssql.js',
   'fonts/space-grotesk-latin-500-normal.woff2', 'fonts/space-grotesk-latin-700-normal.woff2', 'fonts/space-grotesk-latin-ext-500-normal.woff2', 'fonts/space-grotesk-latin-ext-700-normal.woff2',
   'fonts/inter-latin-400-normal.woff2', 'fonts/inter-latin-600-normal.woff2', 'fonts/inter-latin-700-normal.woff2', 'fonts/inter-latin-ext-400-normal.woff2', 'fonts/inter-latin-ext-600-normal.woff2', 'fonts/inter-latin-ext-700-normal.woff2',
   'fonts/jetbrains-mono-latin-400-normal.woff2', 'fonts/jetbrains-mono-latin-600-normal.woff2', 'fonts/jetbrains-mono-latin-ext-400-normal.woff2', 'fonts/jetbrains-mono-latin-ext-600-normal.woff2',

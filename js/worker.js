@@ -5,7 +5,7 @@ const sessions = {};
 function boot() {
   if (ready) return ready;
   ready = (async () => {
-    importScripts('hrdb.js', 'oracle.js', 'engine.js', 'worlds.js', 'labs.js', 'labs_more.js');
+    importScripts('hrdb.js', 'oracle.js', 'engine.js', 'worlds.js', 'labs.js', 'labs_more.js', 'mssql.js');
     try { importScripts('../vendor/sql-wasm.js'); await SQ.init(self.initSqlJs, { locateFile: (f) => '../vendor/' + f }); }
     catch (e) { importScripts('../vendor/sql-asm.js'); await SQ.init(self.initSqlJs); }
   })();
@@ -24,7 +24,7 @@ self.onmessage = async (ev) => {
       if (!db && m.session) { db = sessions[m.session] = open(m.world, m.lab); }
       if (!db) { db = open(m.world, m.lab); temp = true; }
       const list = m.op === 'run' ? [m.sql] : m.sqls;
-      const out = list.map(s => SQ.run(db, s, { raw: !!m.raw }));
+      const out = list.map(s => SQ.run(db, m.dialect === 'ms' && !m.raw ? SQ.translateMS(s) : s, { raw: !!m.raw }));
       if (temp) db.close();
       res = m.op === 'run' ? out[0] : out;
     }

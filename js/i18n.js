@@ -7,29 +7,55 @@
   const I = G.I18N = { lang: 'tr', missing: new Set() };
   const D = { en: {}, de: {} }, PAT = { en: [], de: [] };
   const SKIP = 'code, pre, textarea, script, style, .notr, .codeblock, .result td, .editor, .srvlog, .boot, svg, .portal .msg, .console, iframe';
+  const CACHE = { en: new Map(), de: new Map() };
   function tr(text) {
     const k = text.trim(); if (!k) return null;
-    const d = D[I.lang] || {};
-    if (d[k] !== undefined) return text.replace(k, d[k]);
-    for (const [re, f] of PAT[I.lang] || []) { const m = k.match(re); if (m) return text.replace(k, typeof f === 'function' ? f(...m) : k.replace(re, f)); }
-    if (I.collect ? /[a-zA-ZçğıöşüÇĞİÖŞÜ]{2}/.test(k) : /[çğıöşüÇĞİÖŞÜ]|\b(ve|ile|bir|için|bu|kaç|satır|ders|görev)\b/i.test(k)) I.missing.add(k);
-    return null;
+    const C = CACHE[I.lang]; if (C && C.has(k)) { const v = C.get(k); return v === null ? null : text.replace(k, v); }
+    const d = D[I.lang] || {}; let out = null;
+    if (d[k] !== undefined) out = d[k];
+    else for (const [re, f] of PAT[I.lang] || []) { const m = k.match(re); if (m) { out = typeof f === 'function' ? f(...m) : k.replace(re, f); break; } }
+    if (out === null && (I.collect ? /[a-zA-ZçğıöşüÇĞİÖŞÜ]{2}/.test(k) : /[çğıöşüÇĞİÖŞÜ]|\b(ve|ile|bir|için|bu|kaç|satır|ders|görev)\b/i.test(k))) I.missing.add(k);
+    if (C) { if (C.size > 5000) C.clear(); C.set(k, out); }
+    return out === null ? null : text.replace(k, out);
+  }
+  // Her düğümün Türkçe aslı saklanır: dil değişince (Türkçeye dönüş dahil) çeviri hep asıldan yapılır, ekranda eski dil kalmaz.
+  const ORIG = new WeakMap(), WROTE = new WeakMap(), AORIG = new WeakMap();
+  const ATTRS = ['placeholder', 'aria-label', 'title', 'data-empty'];
+  function textNode(n) {
+    let src = ORIG.get(n);
+    if (src === undefined || WROTE.get(n) !== n.nodeValue) { src = n.nodeValue; ORIG.set(n, src); }
+    const t = I.lang === 'tr' ? src : tr(src); const v = t === null ? src : t;
+    if (v !== n.nodeValue) n.nodeValue = v;
+    WROTE.set(n, v);
+  }
+  function attrs(el) {
+    let m = AORIG.get(el);
+    for (const a of ATTRS) {
+      if (!el.hasAttribute(a)) continue;
+      const cur = el.getAttribute(a); let src = m && m[a];
+      if (!m || src === undefined || m['w:' + a] !== cur) { src = cur; m = m || {}; m[a] = src; AORIG.set(el, m); }
+      const t = I.lang === 'tr' ? src : tr(src); const v = t === null ? src : t;
+      if (v !== cur) el.setAttribute(a, v); m['w:' + a] = v;
+    }
   }
   function walk(root) {
-    if (I.lang === 'tr' || !root) return;
-    if (root.nodeType === 3) { const p = root.parentElement; if (!p || p.closest(SKIP)) return; const t = tr(root.nodeValue); if (t !== null && t !== root.nodeValue) root.nodeValue = t; return; }
+    if (!root) return;
+    if (root.nodeType === 3) { const p = root.parentElement; if (!p || p.closest(SKIP)) return; textNode(root); return; }
     if (root.nodeType !== 1 || root.closest && root.closest(SKIP)) return;
-    ['placeholder', 'aria-label', 'title', 'data-empty'].forEach(a => { if (root.hasAttribute && root.hasAttribute(a)) { const t = tr(root.getAttribute(a)); if (t !== null) root.setAttribute(a, t); } });
+    attrs(root);
     const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, { acceptNode: (n) => (n.nodeType === 1 && n.matches(SKIP)) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
-    let n; while ((n = tw.nextNode())) {
-      if (n.nodeType === 3) { const t = tr(n.nodeValue); if (t !== null && t !== n.nodeValue) n.nodeValue = t; }
-      else ['placeholder', 'aria-label', 'title', 'data-empty'].forEach(a => { if (n.hasAttribute(a)) { const t = tr(n.getAttribute(a)); if (t !== null) n.setAttribute(a, t); } });
-    }
+    let n; while ((n = tw.nextNode())) { if (n.nodeType === 3) textNode(n); else attrs(n); }
   }
   let obs = null;
   function observe() {
     if (obs || typeof MutationObserver === 'undefined') return;
-    obs = new MutationObserver((list) => { if (I.lang === 'tr') return; for (const m of list) { if (m.type === 'characterData') walk(m.target); else m.addedNodes.forEach(walk); } });
+    obs = new MutationObserver((list) => {
+      if (I.lang === 'tr') return;
+      for (const m of list) {
+        if (m.type === 'characterData') { if (WROTE.get(m.target) !== m.target.nodeValue) walk(m.target); }
+        else m.addedNodes.forEach((n) => { if (n.isConnected) walk(n); });
+      }
+    });
     obs.observe(document.body, { childList: true, subtree: true, characterData: true });
   }
   // SQL ders içeriği katmanı
@@ -51,9 +77,9 @@
   I.set = function (lang) {
     lang = LANGS.includes(lang) ? lang : 'tr';
     if (lang === I.lang && orig) return;
-    I.lang = lang; SQ.lang = lang; document.documentElement.lang = lang;
+    const prev = I.lang; I.lang = lang; SQ.lang = lang; document.documentElement.lang = lang;
     overlay(lang); observe();
-    if (lang !== 'tr') walk(document.body);
+    if (lang !== 'tr' || prev !== 'tr') walk(document.body);
   };
   I.t = (s) => { if (I.lang === 'tr') return s; const r = tr(s); return r === null ? s : r; };
   I.add = (dict, pats, lang) => { lang = lang || 'en'; Object.assign(D[lang], dict || {}); PAT[lang] = PAT[lang].concat(pats || []); };
