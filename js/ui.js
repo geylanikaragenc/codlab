@@ -28,6 +28,7 @@
     route: sv('<circle cx="6" cy="5" r="2.2"/><circle cx="18" cy="12" r="2.2"/><circle cx="6" cy="19" r="2.2"/><path d="M8 5h6a4 4 0 0 1 0 7H10a4 4 0 0 0 0 7h-2"/>'),
     flag: sv('<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>'),
     term: sv('<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9l3 3-3 3M12 15h5"/>'),
+    robot: sv('<rect x="4" y="8" width="16" height="12" rx="4"/><path d="M12 8V4.5"/><circle cx="12" cy="3.5" r="1.2"/><circle cx="9" cy="13.5" r="1.3"/><circle cx="15" cy="13.5" r="1.3"/><path d="M9.5 17h5M2 12.5v3M22 12.5v3"/>'),
     user: sv('<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>'),
     users: sv('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.6-5.5 6.5-5.5s5.5 2 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.8.8 3 2.5 3.5 5.2"/>'),
     lock: sv('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
@@ -193,7 +194,7 @@
   const BUCK = [64, 96, 128, 192, 256, 384, 512];
   const pxFor = (size) => { const want = Math.min(512, Math.ceil(size * Math.min(3, window.devicePixelRatio || 1))); return BUCK.find(b => b >= want) || 512; };
   // Kendi avatarın açılışta SVG'den 3B'ye "zıplamasın": son çizilen birkaç görüntü cihazda saklanır
-  const LSK = 'codlab_av3img';
+  const LSK = 'CodLab_av3img';
   let lsMem = null;
   const lsAll = () => { if (lsMem) return lsMem; try { lsMem = JSON.parse(localStorage.getItem(LSK) || '{}') || {}; } catch (e) { lsMem = {}; } return lsMem; };
   const lsGet = (k) => { const m = lsAll(); return m[k] ? m[k].u : null; };
@@ -381,7 +382,7 @@
       return String(src).split(/(<style[^>]*>[\s\S]*?(?=<\/style>|$))/i).map(part => { const mm = part.match(/^(<style[^>]*>)([\s\S]*)$/i); return mm ? hlHTML(mm[1]) + hlCSS(mm[2]) : hlHTML(part); }).join('');
     }
     if (lang === 'css') return hlCSS(src);
-    if (lang === 'python') return hlPy(src);
+    if (lang === 'python' || lang === 'robot') return hlPy(src);
     if (lang === 'javascript' || lang === 'csharp') return hlC(src);
     return U.hl(src);
   };

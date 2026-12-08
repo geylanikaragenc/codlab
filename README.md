@@ -1,4 +1,4 @@
-# QuaTro Codlab
+# QuaTro CodLab
 
 SQL, HTML, CSS, JavaScript, Python ve C# öğreten mobil uygulama. Her dilde 5 seviye: Başlangıç, Kolay, Orta, Zor, Uzman.
 
@@ -10,4 +10,4 @@ Bu depo uygulamanın yayınlanan web paketini içerir (Google Play'deki Android 
 - [Kullanım koşulları](https://geylanikaragenc.github.io/codlab/kosullar.html)
 - [Açık kaynak lisansları](https://geylanikaragenc.github.io/codlab/lisanslar.html)
 
-SQL, Python, JavaScript, C# ve diğer adlar sahiplerinin markalarıdır; QuaTro Codlab bu kuruluşlarla bağlantılı değildir.
+SQL, Python, JavaScript, C# ve diğer adlar sahiplerinin markalarıdır; QuaTro CodLab bu kuruluşlarla bağlantılı değildir.

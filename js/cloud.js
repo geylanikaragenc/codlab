@@ -12,12 +12,12 @@
   // Tek oturum: Google ve e-posta girişi aynı istemciyi kullanır. OAuth dönüşündeki oturum adres çubuğundan okunur.
   function clientFor() {
     if (!C.available()) return null;
-    if (!shared) shared = G.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'codlab_auth', detectSessionInUrl: true, flowType: 'implicit' } });
+    if (!shared) shared = G.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'CodLab_auth', detectSessionInUrl: true, flowType: 'implicit' } });
     return shared;
   }
   C.clientFor = clientFor;
   let anon = null;
-  const anonClient = () => { if (!C.available()) return null; if (!anon) anon = G.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'codlab_anon' } }); return anon; };
+  const anonClient = () => { if (!C.available()) return null; if (!anon) anon = G.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'CodLab_anon' } }); return anon; };
   C.init = async function () {
     const c = clientFor(); if (!c) return null;
     const err = /error_description=([^&]+)/.exec(location.hash || location.search || '');
@@ -32,7 +32,7 @@
     const { error } = await c.auth.signInWithOAuth({ provider: 'google', options: { redirectTo, queryParams: { prompt: 'select_account' } } });
     if (error) throw error;
   };
-  C.signOut = async function () { try { const c = clientFor(); if (c) await c.auth.signOut(); } catch (e) { } C.user = null; try { localStorage.removeItem('codlab_auth'); } catch (e) { } };
+  C.signOut = async function () { try { const c = clientFor(); if (c) await c.auth.signOut(); } catch (e) { } C.user = null; try { localStorage.removeItem('CodLab_auth'); } catch (e) { } };
   C.provider = () => (C.user && C.user.app_metadata && C.user.app_metadata.provider) || 'email';
   C.errText = function (e) {
     const m = (e && (e.message || e.error_description || e.msg)) || String(e || '');
@@ -218,7 +218,7 @@
   }
   C.leagueView = async function (v) {
     const { h, $, $$, esc, IC } = A();
-    const w = h(`<div class="wrap"><div class="kicker">Codlab</div><div class="h1">Lig</div><div class="lg-tabs segm" style="display:flex;margin-bottom:14px"><button data-t="league" type="button">Haftalık lig</button><button data-t="friends" type="button">Arkadaşlar</button><button data-t="find" type="button">Kişi bul</button></div><div class="lg-body"></div></div>`);
+    const w = h(`<div class="wrap"><div class="kicker">CodLab</div><div class="h1">Lig</div><div class="lg-tabs segm" style="display:flex;margin-bottom:14px"><button data-t="league" type="button">Haftalık lig</button><button data-t="friends" type="button">Arkadaşlar</button><button data-t="find" type="button">Kişi bul</button></div><div class="lg-body"></div></div>`);
     v.appendChild(w);
     $$('.lg-tabs button', w).forEach(b => { b.classList.toggle('on', b.dataset.t === leagueTab); b.addEventListener('click', () => { leagueTab = b.dataset.t; A().go('league'); }); });
     const body = $('.lg-body', w);
@@ -263,7 +263,7 @@
       const AP = A().P;
       if (leagueTab !== 'league' && AP && AP.set && !AP.set.safetyOk) {
         // Google Play: sosyal özelliklerden önce internette güvenlik hatırlatması
-        const sc = h(`<div class="card safety"><b>${IC.shield || ''} İnternette güvende kal</b><ul><li>Gerçek adını, okulunu, adresini ya da telefonunu kimseyle paylaşma.</li><li>${esc(T('Seni rahatsız eden birini profilinden engelle ya da bildir.'))}</li><li>Codlab'da mesajlaşma yoktur; seni başka bir uygulamaya çağıran olursa bir büyüğüne söyle.</li></ul><button class="btn small ok-safe" type="button">Anladım</button></div>`);
+        const sc = h(`<div class="card safety"><b>${IC.shield || ''} İnternette güvende kal</b><ul><li>Gerçek adını, okulunu, adresini ya da telefonunu kimseyle paylaşma.</li><li>${esc(T('Seni rahatsız eden birini profilinden engelle ya da bildir.'))}</li><li>CodLab'da mesajlaşma yoktur; seni başka bir uygulamaya çağıran olursa bir büyüğüne söyle.</li></ul><button class="btn small ok-safe" type="button">Anladım</button></div>`);
         body.prepend(sc); $('.ok-safe', sc).addEventListener('click', () => { AP.set.safetyOk = true; A().save(); sc.remove(); });
       }
       body.addEventListener('click', (e) => { const b = e.target.closest('.lg-row'); if (b && b.dataset.u) C.profileSheet(b.dataset.u, b.dataset.id); });
@@ -299,8 +299,8 @@
      Sunucu tabloları (blocks, reports) yoksa engelleme cihazda tutulur, bildirim kuyruğa alınır ve
      sunucu hazır olduğunda gönderilir. */
   const isMissingTbl = (e) => e && /PGRST205|42P01|relation .* does not exist|Could not find the table/i.test((e.message || '') + ' ' + (e.code || ''));
-  const bkKey = () => 'codlab_blocks_' + (C.user ? C.user.id : 'x');
-  const rqKey = 'codlab_report_queue';
+  const bkKey = () => 'CodLab_blocks_' + (C.user ? C.user.id : 'x');
+  const rqKey = 'CodLab_report_queue';
   const lsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
   const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } };
   C.blocked = new Set();

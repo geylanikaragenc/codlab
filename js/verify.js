@@ -5,13 +5,13 @@
   const L = (qs.get('lang') || (navigator.language || 'tr')).slice(0, 2);
   const lang = ['tr', 'en', 'de'].includes(L) ? L : 'en';
   const T = {
-    tr: { t: 'Sertifika doğrulama', d: 'QuaTro Codlab belgesindeki 10 karakterlik doğrulama kodunu gir.', b: 'Doğrula', ok: 'Geçerli belge', no: 'Bu kodla bir belge bulunamadı.', err: 'Sunucuya ulaşılamadı. Biraz sonra yeniden dene.', who: 'Ad', tr: 'Dil yolu', at: 'Veriliş tarihi', n: 'Bu belge uygulama içi bir başarı belgesidir; resmî bir sertifika değildir.', loc: 'tr-TR' },
-    en: { t: 'Certificate check', d: 'Enter the 10-character verification code from the QuaTro Codlab certificate.', b: 'Check', ok: 'Valid certificate', no: 'No certificate was found with this code.', err: 'Could not reach the server. Try again later.', who: 'Name', tr: 'Track', at: 'Issued on', n: 'This is an in-app achievement certificate, not an official qualification.', loc: 'en-GB' },
-    de: { t: 'Zertifikat prüfen', d: 'Gib den 10-stelligen Prüfcode aus dem QuaTro-Codlab-Zertifikat ein.', b: 'Prüfen', ok: 'Gültiges Zertifikat', no: 'Zu diesem Code wurde kein Zertifikat gefunden.', err: 'Server nicht erreichbar. Versuche es später erneut.', who: 'Name', tr: 'Kurs', at: 'Ausgestellt am', n: 'Dies ist eine App-interne Erfolgsurkunde, kein offizielles Zertifikat.', loc: 'de-DE' }
+    tr: { t: 'Sertifika doğrulama', d: 'QuaTro CodLab belgesindeki 10 karakterlik doğrulama kodunu gir.', b: 'Doğrula', ok: 'Geçerli belge', no: 'Bu kodla bir belge bulunamadı.', err: 'Sunucuya ulaşılamadı. Biraz sonra yeniden dene.', who: 'Ad', tr: 'Dil yolu', at: 'Veriliş tarihi', n: 'Bu belge uygulama içi bir başarı belgesidir; resmî bir sertifika değildir.', loc: 'tr-TR' },
+    en: { t: 'Certificate check', d: 'Enter the 10-character verification code from the QuaTro CodLab certificate.', b: 'Check', ok: 'Valid certificate', no: 'No certificate was found with this code.', err: 'Could not reach the server. Try again later.', who: 'Name', tr: 'Track', at: 'Issued on', n: 'This is an in-app achievement certificate, not an official qualification.', loc: 'en-GB' },
+    de: { t: 'Zertifikat prüfen', d: 'Gib den 10-stelligen Prüfcode aus dem QuaTro-CodLab-Zertifikat ein.', b: 'Prüfen', ok: 'Gültiges Zertifikat', no: 'Zu diesem Code wurde kein Zertifikat gefunden.', err: 'Server nicht erreichbar. Versuche es später erneut.', who: 'Name', tr: 'Kurs', at: 'Ausgestellt am', n: 'Dies ist eine App-interne Erfolgsurkunde, kein offizielles Zertifikat.', loc: 'de-DE' }
   }[lang];
   const NAMES = { sql: 'SQL', html: 'HTML', css: 'CSS', javascript: 'JavaScript', python: 'Python', csharp: 'C#' };
   const $ = (id) => document.getElementById(id);
-  document.documentElement.lang = lang; document.title = T.t + ' – QuaTro Codlab';
+  document.documentElement.lang = lang; document.title = T.t + ' – QuaTro CodLab';
   $('t').textContent = T.t; $('d').textContent = T.d; $('b').textContent = T.b; $('n').textContent = T.n;
   const r = $('r');
   const show = (cls, nodes) => { r.hidden = false; r.className = 'res ' + cls; r.replaceChildren(...nodes); };

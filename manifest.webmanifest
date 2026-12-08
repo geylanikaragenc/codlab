@@ -1,6 +1,6 @@
 {
-  "name": "QuaTro Codlab",
-  "short_name": "Codlab",
+  "name": "QuaTro CodLab",
+  "short_name": "CodLab",
   "description": "SQL, HTML, CSS ve Python'u oynayarak öğren: aşamalı dersler, gerçek kod, sanal lablar ve mini projeler.",
   "id": "./",
   "start_url": "./",

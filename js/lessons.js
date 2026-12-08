@@ -1,4 +1,4 @@
-/* SQL kursu (5 seviye). Tüm dersler QuaTro Codlab için sıfırdan yazıldı ve sanal veritabanlarını kullanır:
+/* SQL kursu (5 seviye). Tüm dersler QuaTro CodLab için sıfırdan yazıldı ve sanal veritabanlarını kullanır:
    school (Kordon Koleji), hotel (QuaTro Otel), hospital (QuaTro Hastanesi), bank (QuaTro Bank), realty (QuaTro Emlak).
    Alıştırma türleri:
    info  – kısa anlatım kartı (code + world: "Örneği çalıştır")

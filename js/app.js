@@ -1,4 +1,4 @@
-/* QuaTro Codlab – uygulama (SQL, HTML, CSS, Python) */
+/* QuaTro CodLab – uygulama (SQL, HTML, CSS, Python) */
 {
   const { $, $$, h, esc, shuffle, IC, hl } = UI;
 
@@ -76,7 +76,7 @@
   }
   const addGems = (n) => { S.gems += n; save(); renderTop(); };
 
-  const RANKS = [[0, 'Çaylak'], [100, 'Kod Çırağı'], [300, 'Hata Avcısı'], [700, 'Atölye Ustası'], [1200, 'Sistem Kurucu'], [2000, 'Mimar'], [3500, 'Codlab Efsanesi']];
+  const RANKS = [[0, 'Çaylak'], [100, 'Kod Çırağı'], [300, 'Hata Avcısı'], [700, 'Atölye Ustası'], [1200, 'Sistem Kurucu'], [2000, 'Mimar'], [3500, 'CodLab Efsanesi']];
   const rank = (xp) => RANKS.filter(r => (xp ?? S.xp) >= r[0]).pop()[1];
   const levelInfo = (xp) => { let lv = 1, need = 60, base = 0; while (xp >= base + need) { base += need; lv++; need = Math.round(need * 1.18); } return { lv, cur: xp - base, need }; };
   const perLab = (l) => Math.round(l.points / l.tasks.length);
@@ -204,6 +204,7 @@
     css: ['{', '}', ':', ';', '.', '#', 'color: ', 'background-color: ', 'font-size: ', 'padding: ', 'margin: ', 'border: ', 'border-radius: ', 'display: ', 'flex', 'grid', 'gap: ', 'width: ', 'px', '%', 'center', ':hover'],
     python: ['print(', ')', '"', '(', ':', '=', '==', 'input(', 'int(', 'if ', 'elif ', 'else:', 'for ', 'in ', 'range(', 'while ', 'def ', 'return ', 'True', 'False', '[', ']', 'len(', 'f"{', '}', '    '],
     js: ['console.log(', ')', '(', '"', "'", '`', '${', '}', '{', ';', '=', '===', '!==', 'let ', 'const ', 'if (', 'else ', 'for (', 'of ', 'while (', 'function ', 'return ', '=>', '[', ']', '.length', '.push(', 'true', 'false', 'prompt(', 'Number('],
+    robot: ['ileri(', 'saga_don()', 'sola_don()', ')', '(', ':', 'for ', 'in ', 'range(', 'while ', 'not ', 'if ', 'else:', 'elif ', 'engel_var()', 'hedefte()', 'cizgi("', 'isik("', 'ses("', 'pil_var()', 'pil_al()', '"', '=', 'def ', '    '],
     cs: ['Console.WriteLine(', ')', '(', '"', '$"', '{', '}', ';', '=', '==', 'int ', 'double ', 'string ', 'bool ', 'var ', 'if (', 'else ', 'for (', 'foreach (', ' in ', 'while (', 'return ', 'new ', '[', ']', '.Length', 'List<', '>', 'Console.ReadLine()', 'int.Parse(']
   };
   /* SQL editörü: açılır başlıklar altında gruplu ifadeler; tablolar/sütunlar seçili veritabanından gelir */
@@ -219,6 +220,7 @@
     css: 'color background background-color font-size font-family font-weight text-align line-height padding padding-top padding-left padding-right padding-bottom margin margin-top margin-left margin-right margin-bottom border border-bottom border-radius width max-width height display flex grid inline-block block none justify-content align-items flex-direction gap grid-template-columns repeat transition text-decoration box-sizing border-box center space-between column bold solid dashed dotted'.split(' '),
     python: 'print input int float str len range list dict append sum max min sorted upper lower strip items get True False None return while break continue elif else import'.split(' '),
     js: 'console log let const function return if else for while of in true false null undefined length push pop map filter reduce forEach includes join split toUpperCase toLowerCase Math Number String parseInt prompt class constructor this new switch case break'.split(' '),
+    robot: 'ileri geri sola_don saga_don engel_var mesafe hedefte cizgi isik_seviyesi pil_var pil_al isik ses bekle ekran led led_temizle print range while for if elif else not True False def break return'.split(' '),
     cs: 'Console WriteLine Write ReadLine int double string bool var if else for foreach while return new List Dictionary Add Count Length Contains class public private static void Math int.Parse switch case break try catch'.split(' ')
   };
   function editor(host, initial, opts) {
@@ -267,7 +269,7 @@
       if (e.key === 'Enter' && lang !== 'sql') { // otomatik girinti
         const s0 = ta.selectionStart, before = ta.value.slice(0, s0); const line = before.split('\n').pop();
         let ind = (line.match(/^\s*/) || [''])[0];
-        if (lang === 'python' && /:\s*$/.test(line)) ind += '    ';
+        if ((lang === 'python' || lang === 'robot') && /:\s*$/.test(line)) ind += '    ';
         if ((lang === 'html' && /<(?!\/)(?!br|img|input|meta|link|hr)[a-z][^>]*>\s*$/i.test(line)) || ((lang === 'css' || lang === 'js') && /\{\s*$/.test(line))) ind += '  ';
         if (lang === 'cs' && /\{\s*$/.test(line)) ind += '    ';
         e.preventDefault(); insert('\n' + ind, true);
@@ -352,7 +354,8 @@
      6. ÜST ÇUBUK, SEKMELER, MAĞAZA
      ========================================================= */
   /* Kurslar (SQL + kod yolları) */
-  const TRACK_IDS = ['sql', 'html', 'css', 'javascript', 'python', 'csharp'];
+  const TRACK_IDS = ['sql', 'html', 'css', 'javascript', 'python', 'csharp', 'robotik'];
+  const LANG_IDS = TRACK_IDS.filter(x => x !== 'robotik'); // 'Altı dilli' rozeti yalnızca programlama dillerini sayar
   const CON = (l) => l === 'python' || l === 'js' || l === 'cs';
   const SQL_TRACK = {
     id: 'sql', lang: 'sql', name: 'SQL', color: '#22d3ee', icon: 'db',
@@ -388,7 +391,7 @@
     if (inf) return `<span class="energy inf" aria-label="Sınırsız enerji">∞</span>`;
     return `<span class="energy ${n <= 1 ? 'low' : ''}" aria-label="Enerji ${n}/5">${[0, 1, 2, 3, 4].map(i => `<i class="${i < n ? '' : 'off'}"></i>`).join('')}</span>`;
   }
-  const SHORT = { sql: 'SQL', html: 'HTML', css: 'CSS', python: 'Py', javascript: 'JS', csharp: 'C#' };
+  const SHORT = { sql: 'SQL', html: 'HTML', css: 'CSS', python: 'Py', javascript: 'JS', csharp: 'C#', robotik: 'Robo' };
   function renderTop() {
     if (!P) return; refill(); const tr = curTrack();
     UI.avatarMine = UI.avKey0(P.avatar);
@@ -415,7 +418,7 @@
       <div class="week">${days.map(([d, on]) => { const [y, m, dd] = d.split('-').map(Number); return `<div class="${on ? 'on' : ''}"><i>${on ? IC.check : ''}</i><span>${names[new Date(y, m - 1, dd).getDay()]}</span></div>`; }).join('')}</div>
       <p class="sub" style="font-size:14px">Bir günü kaçırırsan seri dondurucu serini korur. Mağazadan alabilirsin.</p><div style="display:flex;gap:10px"><button class="btn shp" style="flex:1" type="button">Mağaza</button>${streakNow() > 0 ? `<button class="btn ghost shr" style="flex:1" type="button">${IC.share} ${esc(I18('Paylaş'))}</button>` : ''}</div></div>`);
     const s = sheet(box); $('.shp', box).addEventListener('click', () => { s.close(); setTimeout(shop, 60); });
-    const sh = $('.shr', box); sh && sh.addEventListener('click', () => shareText('QuaTro Codlab', I18('QuaTro Codlab’da {n} günlük serim var! Sen de kodlamayı her gün biraz öğren.').replace('{n}', streakNow()), SITE));
+    const sh = $('.shr', box); sh && sh.addEventListener('click', () => shareText('QuaTro CodLab', I18('QuaTro CodLab’da {n} günlük serim var! Sen de kodlamayı her gün biraz öğren.').replace('{n}', streakNow()), SITE));
   }
   function shop() {
     refill();
@@ -614,7 +617,7 @@
   function authShell(inner, onBack) {
     const ov = h(`<main class="auth"><div class="auth-in"><div class="auth-top">${onBack ? `<button class="x" type="button" aria-label="Geri">${IC.back}</button>` : '<span></span>'}<span class="segm lang-row notr">${LANGS.map(([l, n]) => `<button type="button" data-l="${l}" class="${(SQ.lang || 'tr') === l ? 'on' : ''}">${n}</button>`).join('')}</span></div></div></main>`);
     $('.auth-in', ov).appendChild(inner); document.body.appendChild(ov);
-    $$('.lang-row button', ov).forEach(b => b.addEventListener('click', () => { if (window.I18N) I18N.set(b.dataset.l); try { localStorage.setItem('codlab_lang', b.dataset.l); } catch (e) { } $$('.lang-row button', ov).forEach(x => x.classList.toggle('on', x === b)); }));
+    $$('.lang-row button', ov).forEach(b => b.addEventListener('click', () => { if (window.I18N) I18N.set(b.dataset.l); try { localStorage.setItem('CodLab_lang', b.dataset.l); } catch (e) { } $$('.lang-row button', ov).forEach(x => x.classList.toggle('on', x === b)); }));
     const back = $('.auth-top .x', ov); back && back.addEventListener('click', () => { ov.remove(); onBack(); });
     return ov;
   }
@@ -624,9 +627,9 @@
   function googleBtn(cls) { return `<button class="btn block google ${cls || ''}" type="button"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.7z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.7-5H1.3v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.3 14.3a7.2 7.2 0 0 1 0-4.6V6.6H1.3a12 12 0 0 0 0 10.8z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.3 6.6l4 3.1c.9-2.9 3.6-4.9 6.7-4.9z"/></svg> ${esc(I18('Google ile devam et'))}</button>`; }
   async function startGoogle() {
     if (!cloudOk()) return toast('Sunucuya bağlanılamadı. İnternet bağlantını kontrol et.');
-    // Google yalnızca kayıtlı adrese geri döner: yayın adresi (github.io/codlab) ve yerel test. Önizlemede 404'e düşmesin.
+    // Google yalnızca kayıtlı adrese geri döner: yayın adresi (github.io/CodLab) ve yerel test. Önizlemede 404'e düşmesin.
     if (!/(^|\.)geylanikaragenc\.github\.io$|^localhost$|^127\.0\.0\.1$|(^|\.)quatrostudio\.com$/.test(location.hostname)) return toast(I18('Google ile giriş yalnızca uygulamanın yayın sürümünde çalışır. Bu önizlemede e-posta ya da misafir girişini kullan.'));
-    try { localStorage.setItem('codlab_oauth', JSON.stringify({ guest: isGuest(), at: Date.now() })); } catch (e) { }
+    try { localStorage.setItem('CodLab_oauth', JSON.stringify({ guest: isGuest(), at: Date.now() })); } catch (e) { }
     try { await CLOUD.signInGoogle(); } catch (e) { toast(CLOUD.errText(e)); }
   }
   function startGuest() {
@@ -648,8 +651,8 @@
   function welcome() {
     $$('.auth, .onb').forEach(x => x.remove()); $('#app').hidden = true;
     const inner = h(`<div style="display:flex;flex-direction:column;flex:1"><div class="welcome"><div class="q3d lg"></div>
-      <div class="wordmark">QuaTro <em>Codlab</em></div>
-      <p>Kod yazmayı oynayarak öğren: SQL, HTML, CSS, JavaScript, Python ve C#. Her dilde 5 seviye, gerçek kod, sanal lablar.</p>
+      <div class="wordmark">QuaTro <em>CodLab</em></div>
+      <p>Kod yazmayı oynayarak öğren: SQL, HTML, CSS, JavaScript, Python, C# ve robotik. Her alanda 5 seviye, gerçek kod, sanal lablar.</p>
       <div class="track-dots notr">${TRACK_IDS.map(id => { const t = TRACK(id); return `<span style="--c:${t.color}">${IC[t.icon]}${esc(t.name)}</span>`; }).join('')}</div></div>
       <div class="auth-actions">${googleBtn('gg')}<button class="btn block ghost su" type="button">${IC.mail} E-postayla kayıt ol</button><button class="btn block ghost si" type="button">${IC.login} Giriş yap</button>
       <div class="or">ya da</div><button class="link gu" type="button" style="justify-content:center">Misafir olarak dene · her dilde ilk 3 ders</button></div>
@@ -665,7 +668,7 @@
   }
   function authPage(mode, pre) {
     pre = pre || {};
-    const draftKey = 'codlab_draft';
+    const draftKey = 'CodLab_draft';
     const box = h(`<div style="display:flex;flex-direction:column;flex:1"></div>`);
     const ov = authShell(box, () => { if (!pre.overlay) welcome(); });
     const draw = () => {
@@ -791,7 +794,7 @@
       loadAccount(id); startApp();
       setTimeout(() => celebrate(`Tekrar hoş geldin, ${acc.name}!`, 'İlerlemen hesabından yüklendi.'), 300); return;
     }
-    let d = null; try { d = JSON.parse(localStorage.getItem('codlab_draft') || 'null'); } catch (e) { }
+    let d = null; try { d = JSON.parse(localStorage.getItem('CodLab_draft') || 'null'); } catch (e) { }
     const mine = d && d.email === String(email).toLowerCase() ? d : null;
     const meta = user.user_metadata || {};
     const nm = mine ? mine.name : String(meta.full_name || meta.name || '').split(' ')[0];
@@ -801,8 +804,10 @@
   function onboarding(first, opts) {
     opts = opts || {};
     const cloud = opts.cloud || null;
-    const D = { name: opts.name || '', username: opts.username || '', avatar: UI.defaultAvatar(), goal: '', track: (isGuest() && S.track) || 'sql', tracks: [], age: null, parent: false, level: 0, daily: 20, remind: '20:00', lang: SQ.lang || 'tr', ok: !!opts.consented };
-    const steps = (D.name && D.username ? [] : ['name']).concat(['avatar', 'age', 'track', 'level', 'daily']).concat(opts.consented ? [] : ['consent']);
+    const D = { name: opts.name || '', username: opts.username || '', avatar: UI.defaultAvatar(), goal: '', track: (isGuest() && S.track) || 'sql', tracks: [], age: null, parent: false, levels: {}, daily: 20, remind: '20:00', lang: SQ.lang || 'tr', ok: !!opts.consented };
+    // Seviye sorusu seçilen her dil için ayrı bir adım: 'level:sql', 'level:python' ... (dil seçimi değişince adımlar yeniden kurulur)
+    const buildSteps = () => (D.name && D.username ? [] : ['name']).concat(['avatar', 'age', 'track']).concat(D.tracks.map(t => 'level:' + t)).concat(['daily']).concat(opts.consented ? [] : ['consent']);
+    let steps = buildSteps();
     let i = 0;
     const ov = h(`<div class="onb"><div class="onb-top"><button class="x" type="button" aria-label="Geri">${IC.back}</button><div class="bar"><i></i></div></div><div class="onb-body"></div><div class="onb-foot"><button class="btn block" type="button">Devam</button></div></div>`);
     document.body.appendChild(ov);
@@ -844,17 +849,17 @@
       } else if (st === 'age') {
         body.appendChild(h(ask('happy', 'Kaç yaşındasın?')));
         // Tarafsız yaş ekranı: hiçbir yaş önceden seçili gelmez (Google Play aile politikası önerisi)
-        const AG = [null].concat(Array.from({ length: 93 }, (_, k) => k + 7)), IH = 52;
-        const w = h(`<div class="wheel" tabindex="0" role="spinbutton" aria-label="Yaş" aria-valuemin="7" aria-valuemax="99"><div class="wh-sel"></div><div class="wh-list"><div class="wh-pad"></div>${AG.map(a => `<div class="wh-it notr${a === null ? ' ph' : ''}" data-v="${a === null ? '' : a}">${a === null ? '–' : a}</div>`).join('')}<div class="wh-pad"></div></div></div>`);
+        // CodLab 13 yaş ve üstü için: liste 13'ten başlar
+        const AG = [null].concat(Array.from({ length: 87 }, (_, k) => k + 13)), IH = 52;
+        const w = h(`<div class="wheel" tabindex="0" role="spinbutton" aria-label="Yaş" aria-valuemin="13" aria-valuemax="99"><div class="wh-sel"></div><div class="wh-list"><div class="wh-pad"></div>${AG.map(a => `<div class="wh-it notr${a === null ? ' ph' : ''}" data-v="${a === null ? '' : a}">${a === null ? '–' : a}</div>`).join('')}<div class="wh-pad"></div></div></div>`);
         const note = h('<div class="age-note"></div>');
         body.appendChild(w); body.appendChild(note);
         const list = $('.wh-list', w), items = $$('.wh-it', w);
         const shape = () => { const c = list.scrollTop / IH; items.forEach((e, k) => { const d = Math.max(-2.6, Math.min(2.6, k - c)); e.style.transform = `rotateX(${-d * 22}deg) scale(${1 - Math.abs(d) * 0.08})`; e.style.opacity = String(Math.max(0.15, 1 - Math.abs(d) * 0.32)); }); };
         const drawNote = () => {
           if (D.age === null) note.innerHTML = '<p class="sub" style="margin:0">Yaşını seçmek için sayıları kaydır.</p>';
-          else if (D.age < 13) note.innerHTML = '<p class="sub age-stop" style="margin:0">Codlab 13 yaş ve üstü içindir. Biraz büyüyünce seni bekliyoruz!</p>';
           else if (D.age < 16) {
-            note.innerHTML = `<p class="sub" style="margin:0 0 8px">16 yaşından küçüksen hesabını açmak için velinin onayı gerekir.</p><label class="ck"><input type="checkbox" id="f-par" ${D.parent ? 'checked' : ''}><span>Velim ya da vasim Codlab'ı kullanmamı onaylıyor.</span></label>`;
+            note.innerHTML = `<p class="sub" style="margin:0 0 8px">16 yaşından küçüksen hesabını açmak için velinin onayı gerekir.</p><label class="ck"><input type="checkbox" id="f-par" ${D.parent ? 'checked' : ''}><span>Velim ya da vasim CodLab'ı kullanmamı onaylıyor.</span></label>`;
             $('#f-par', note).addEventListener('change', (e) => { D.parent = e.target.checked; upd(); });
           } else note.innerHTML = D.age < 18 ? '<p class="sub" style="margin:0">Harika! Velini de haberdar etmeyi unutma.</p>' : '';
         };
@@ -867,16 +872,19 @@
       } else if (st === 'track') {
         body.appendChild(h(ask('think', 'Hangi dilleri öğrenmek istersin? Birden fazla seçebilirsin; ana menüde yalnızca bunlar görünür. Sonra Ayarlar’dan değiştirebilirsin.')));
         const sel = new Set(D.tracks);
-        body.appendChild(trackPicker(sel, () => { D.tracks = TRACK_IDS.filter(x => sel.has(x)); D.track = D.tracks[0] || D.track; upd(); }));
+        body.appendChild(trackPicker(sel, () => { D.tracks = TRACK_IDS.filter(x => sel.has(x)); D.track = D.tracks[0] || D.track; steps = buildSteps(); $('.bar i', ov).style.width = ((i + 1) / steps.length * 100) + '%'; upd(); }));
       } else if (st === 'goal') {
         body.appendChild(h(ask('think', 'Kod öğrenmekteki amacın ne?')));
         const o = h('<div class="opts"></div>');
         GOALS.forEach(([id, t, ic]) => { const b = h(`<button class="opt row ${D.goal === id ? 'sel' : ''}" type="button"><span class="oi">${ic}</span>${t}</button>`); b.addEventListener('click', () => { D.goal = id; $$('.opt', o).forEach(x => x.classList.toggle('sel', x === b)); sndTap(); upd(); }); o.appendChild(b); });
         body.appendChild(o);
-      } else if (st === 'level') {
-        body.appendChild(h(ask('think', `${esc(TRACK(D.track).name)} konusunda ne kadar iyisin?`)));
+      } else if (st.startsWith('level:')) {
+        const tid = st.slice(6), tr = TRACK(tid), n = D.tracks.indexOf(tid) + 1;
+        if (D.levels[tid] === undefined) D.levels[tid] = 0;
+        body.appendChild(h(ask('think', `${esc(tr.name)} konusunda ne kadar iyisin?`)));
+        if (D.tracks.length > 1) body.appendChild(h(`<p class="onb-lv-n notr" style="--tc:${tr.color}"><span class="ti">${IC[tr.icon]}</span><b>${esc(tr.name)}</b><small>${n}/${D.tracks.length}</small></p>`));
         const o = h('<div class="opts"></div>');
-        LEVELS.forEach(([t, d], k) => { const b = h(`<button class="opt row ${D.level === k ? 'sel' : ''}" type="button"><span class="lvl">${'▮'.repeat(k + 1)}${'▯'.repeat(3 - k)}</span><span><b>${t}</b><small>${d}</small></span></button>`); b.addEventListener('click', () => { D.level = k; $$('.opt', o).forEach(x => x.classList.toggle('sel', x === b)); sndTap(); }); o.appendChild(b); });
+        LEVELS.forEach(([t, d], k) => { const b = h(`<button class="opt row ${D.levels[tid] === k ? 'sel' : ''}" type="button"><span class="lvl">${'▮'.repeat(k + 1)}${'▯'.repeat(3 - k)}</span><span><b>${t}</b><small>${d}</small></span></button>`); b.addEventListener('click', () => { D.levels[tid] = k; $$('.opt', o).forEach(x => x.classList.toggle('sel', x === b)); sndTap(); }); o.appendChild(b); });
         body.appendChild(o);
       } else if (st === 'daily') {
         body.appendChild(h(ask('happy', 'Günlük hedefin ne olsun?')));
@@ -900,16 +908,17 @@
       if (i < steps.length - 1) { i++; sndTap(); draw(); return; }
       btn.disabled = true;
       const id = opts.id;
-      const acc = { id, name: D.name.trim(), username: D.username, avatar: D.avatar, age: D.age, parentOk: D.age < 16 ? !!D.parent : null, level: D.level, created: Date.now(), pin: null, set: Object.assign(defSet(), { goal: D.daily, remind: D.remind, lang: SQ.lang || D.lang }), cloud: cloud ? { email: cloud.email, uid: cloud.uid, at: Date.now() } : undefined };
+      const acc = { id, name: D.name.trim(), username: D.username, avatar: D.avatar, age: D.age, parentOk: D.age < 16 ? !!D.parent : null, level: D.levels[D.track] || 0, levels: Object.assign({}, D.levels), created: Date.now(), pin: null, set: Object.assign(defSet(), { goal: D.daily, remind: D.remind, lang: SQ.lang || D.lang }), cloud: cloud ? { email: cloud.email, uid: cloud.uid, at: Date.now() } : undefined };
       let prog = defProg(); prog.track = D.track;
       prog = takeGuest(prog, true); prog.track = D.track; prog.tracks = D.tracks.slice();
-      const skipN = D.level;
-      TRACK(D.track).units.slice(0, skipN).forEach(u => u.lessons.forEach(l => { if (!prog.done[l.id]) prog.done[l.id] = { at: Date.now(), skipped: true }; }));
+      // Her dilde, o dil için seçilen seviye kadar ünite atlanır
+      let skipN = 0;
+      D.tracks.forEach(tid => { const n = D.levels[tid] || 0; skipN += n; TRACK(tid).units.slice(0, n).forEach(u => u.lessons.forEach(l => { if (!prog.done[l.id]) prog.done[l.id] = { at: Date.now(), skipped: true }; })); });
       ACC.list = ACC.list.filter(a => a.id !== id); ACC.list.push(acc); saveAcc(); ls.set(progKey(id), prog);
-      try { localStorage.removeItem('codlab_draft'); } catch (e) { }
+      try { localStorage.removeItem('CodLab_draft'); } catch (e) { }
       ov.remove(); closeAll(); loadAccount(id); startApp();
       if (cloud && window.CLOUD) CLOUD.afterSignup().catch((e) => { if (e && e.taken) toast('Bu kullanıcı adı alınmış; Profil’den yenisini seç.'); });
-      setTimeout(() => celebrate(`Hoş geldin, ${acc.name}!`, skipN ? `Seviyene göre ilk ${skipN} seviyeyi açtım. İstersen onları da tekrar edebilirsin.` : 'İlk dersin hazır. Haydi başlayalım!'), 300);
+      setTimeout(() => celebrate(`Hoş geldin, ${acc.name}!`, skipN ? (D.tracks.length > 1 ? 'Her dilde bildiğin seviyeleri açtım. İstersen onları da tekrar edebilirsin.' : `Seviyene göre ilk ${skipN} seviyeyi açtım. İstersen onları da tekrar edebilirsin.`) : 'İlk dersin hazır. Haydi başlayalım!'), 300);
     });
     draw();
   }
@@ -970,7 +979,7 @@
       <p class="sub" style="font-size:12px;margin-top:12px">PIN kodun yedekte şifrelenmiş hâlde durur. Yedek kodunu kimseyle paylaşma.</p></div>`);
     sheet(box);
     $('.dl', box).addEventListener('click', () => {
-      try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' })); a.download = `codlab-yedek-${P.username}.json`; document.body.appendChild(a); a.click(); a.remove(); toast('Yedek indirildi.'); }
+      try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' })); a.download = `CodLab-yedek-${P.username}.json`; document.body.appendChild(a); a.click(); a.remove(); toast('Yedek indirildi.'); }
       catch (e) { toast('İndirme bu ortamda engellendi; kodu kopyala.'); }
     });
     $('.cp', box).addEventListener('click', () => copyText(code, 'Yedek kodu kopyalandı.'));
@@ -983,7 +992,7 @@
     const s = sheet(box);
     const apply = (txt) => {
       let o; try { o = JSON.parse(txt.trim().startsWith('{') ? txt : decodeURIComponent(escape(atob(txt.trim())))); } catch (e) { $('.err', box).textContent = 'Yedek okunamadı. Dosyayı ya da kodu kontrol et.'; return; }
-      if (!o || o.app !== 'quatro-sql-lab' || !o.account || !o.progress) { $('.err', box).textContent = 'Bu bir Codlab yedeği değil.'; return; }
+      if (!o || o.app !== 'quatro-sql-lab' || !o.account || !o.progress) { $('.err', box).textContent = 'Bu bir CodLab yedeği değil.'; return; }
       const acc = o.account; const ex = ACC.list.findIndex(a => a.id === acc.id);
       if (ex < 0 && ACC.list.some(a => a.username === acc.username)) acc.username = acc.username.slice(0, 16) + '_' + Math.floor(Math.random() * 90 + 10);
       if (ex >= 0) ACC.list[ex] = acc; else ACC.list.push(acc);
@@ -1141,6 +1150,7 @@
     mk(IC.shuffle, 'Karışık tekrar', 'Bitirdiğin derslerden', () => startReview('mix'), !doneHere);
     if (window.GLOSSARY && GLOSSARY[tr.id]) mk(IC.gloss, 'Sözlük', `${GLOSSARY[tr.id].length} ${I18('temel terim')}`, () => glossarySheet(tr.id), false);
     if (tr.id === 'sql') { mk(IC.db, 'Veritabanları', `${SQ.WORLDS.length} dünya: okul, hastane, banka…`, () => go('term'), false); }
+    else if (tr.lang === 'robot') { mk(IC.rocket, 'Projeler', `${tr.units.length} mini proje`, () => go('labs'), false); mk(IC.robot, 'Robot atölyesi', 'Serbest harita', () => go('term'), false); }
     else { mk(IC.rocket, 'Projeler', `${tr.units.length} mini proje`, () => go('labs'), false); mk(IC.term, 'Konsol', CON(tr.lang) ? 'Serbest ' + tr.name : 'Canlı önizleme', () => go('term'), false); }
     let idx = 0;
     tr.units.forEach((u, ui) => {
@@ -1263,7 +1273,8 @@
   const exLang = (L) => (L.l.langs && L.l.langs[L.cur.i]) || L.lang;
   const hlx = (code, lang) => lang === 'sql' ? hl(code) : UI.hlLang(code, lang);
   // Doğru cevaptan sonra açılabilen, satır satır açıklamalı örnek çözüm
-  const solNote = (code, lang) => `<details class="solnote"><summary>${IC.bulb} ${esc(I18('Çözüm notu: örnek çözüm, satır satır açıklamalı'))}</summary><pre class="codeblock">${hlx(NOTE.annotate(code, lang), lang)}</pre></details>`;
+  const annot = (code, lang) => lang === 'robot' && window.ROBOT ? ROBOT.annotate(code) : NOTE.annotate(code, lang);
+  const solNote = (code, lang) => `<details class="solnote"><summary>${IC.bulb} ${esc(I18('Çözüm notu: örnek çözüm, satır satır açıklamalı'))}</summary><pre class="codeblock">${hlx(annot(code, lang), lang)}</pre></details>`;
   function nextEx(L) {
     setProgress(L);
     if (!L.queue.length) return finish(L);
@@ -1271,7 +1282,7 @@
     const item = L.queue.shift(); L.cur = item;
     const e = item.e; const B = L.body; window.__cx = { e, L }; B.innerHTML = ''; B.scrollTop = 0; const lang = exLang(L);
     L.btn.disabled = true; L.btn.textContent = 'Kontrol et'; L.answer = null; L.usedHint = false;
-    const KIND = { info: 'YENİ KAVRAM', mc: 'SEÇ', fill: 'BOŞLUĞU DOLDUR', build: 'SORGUYU KUR', write: 'SORGUYU YAZ', count: 'TAHMİN ET', dml: 'VERİYİ DEĞİŞTİR', order: 'SIRALA', code: CON(lang) ? 'KODU YAZ' : lang === 'css' ? 'STİLİ YAZ' : 'KODU YAZ' };
+    const KIND = { info: 'YENİ KAVRAM', mc: 'SEÇ', fill: 'BOŞLUĞU DOLDUR', build: 'SORGUYU KUR', write: 'SORGUYU YAZ', count: 'TAHMİN ET', dml: 'VERİYİ DEĞİŞTİR', order: 'SIRALA', robot: 'ROBOTU KODLA', code: CON(lang) ? 'KODU YAZ' : lang === 'css' ? 'STİLİ YAZ' : 'KODU YAZ' };
     B.appendChild(h(`<div class="kind">${KIND[e.t]}${e.extra ? ' · ' + I18('EK PRATİK') : ''}${item.retry ? ' · TEKRAR' : ''}</div>`));
     if (e.t === 'info') {
       const ic = h(`<div class="info-wrap"><div class="info-m">${UI.mascot('happy', 60)}</div><div class="info-card"><h3>${esc(LT(e.title))}</h3><div class="ib">${LT(e.body)}</div>${e.code ? `<pre class="codeblock">${hlx(e.code, lang)}</pre>` : ''}</div></div>`);
@@ -1295,6 +1306,9 @@
         const tb = h(`<button class="btn small ghost" type="button" style="margin-top:12px">${IC.play} Örneği çalıştır</button>`); const out = h('<div></div>');
         tb.addEventListener('click', async () => { out.innerHTML = '<div class="running">…</div>'; const r = await CODE.run(lang, e.code, []); out.innerHTML = consoleHTML(r); });
         B.append(tb, out);
+      } else if (lang === 'robot' && e.world && window.ROBOT) {
+        const v = ROBOT.view(B, e.world, robotOpts());
+        if (e.code) { const tb = h(`<button class="btn small ghost" type="button" style="margin-top:10px">${IC.play} ${esc(I18('Robotta çalıştır'))}</button>`); tb.addEventListener('click', async () => { tb.disabled = true; const r = await ROBOT.exec(e.code, e.world); v.play(r, () => { tb.disabled = false; }); }); B.appendChild(tb); }
       }
       L.btn.disabled = false; L.btn.textContent = 'Devam';
     } else if (e.t === 'mc' || e.t === 'count') {
@@ -1306,6 +1320,7 @@
         opts = shuffle([...set]).map(String); L.correct = opts.indexOf(String(n));
       } else L.correct = e.a;
       B.appendChild(h(`<div class="qtext">${LT(e.q)}</div>`));
+      if (lang === 'robot' && e.world && window.ROBOT) ROBOT.view(B, e.world, robotOpts());
       if (e.code) B.appendChild(h(`<pre class="codeblock" style="margin:0 0 16px">${hlx(e.code, lang)}</pre>`));
       const o = h('<div class="opts"></div>');
       const optHTML = (t) => { const v = LT(t); return lang !== 'sql' && typeof t === 'string' && /[<>]|^[\w.#:-]+\(?/.test(t) && !/<code|<b>/.test(t) ? `<code class="qopt">${esc(v)}</code>` : v; };
@@ -1328,6 +1343,7 @@
       B.append(line, bank);
     } else if (e.t === 'order') {
       B.appendChild(h(`<div class="qtext">${LT(e.q)}</div>`));
+      if (lang === 'robot' && e.world && window.ROBOT) ROBOT.view(B, e.world, robotOpts());
       const list = h(`<div class="order-list" data-empty="${esc(I18('Satırlara sırayla dokun.'))}"></div>`), bank = h('<div class="order-bank"></div>');
       let lines = shuffle(e.lines.map((t, k) => ({ t, k }))); let g = 0; while (lines.every((x, k) => x.k === k) && g++ < 5) lines = shuffle(lines);
       const picked = [];
@@ -1336,6 +1352,8 @@
       B.append(list, bank);
     } else if (e.t === 'code') {
       codeExercise(L, e, lang);
+    } else if (e.t === 'robot') {
+      robotExercise(L, e);
     } else if (e.t === 'write' || e.t === 'dml') {
       B.appendChild(h(`<div class="qtext">${LT(e.q)}</div>`));
       const host = h('<div></div>'); B.appendChild(host);
@@ -1413,6 +1431,51 @@
     const rs = $('.rs', tools); rs && rs.addEventListener('click', () => ed.set(e.starter || ''));
     L.ed = ed; L.btn.disabled = !ed.get().trim();
   }
+  /* Robotik alıştırması: harita + editör; Çalıştır seçili haritada canlandırır, Kontrol et bütün haritaları dener */
+  const robotOpts = () => ({ onNote: (f, d) => tone([[f, d]]), onCrash: () => buzz([30, 40, 30]) });
+  function robotExercise(L, e) {
+    const B = L.body; const ws = ROBOT.worldsOf(e); let cur = 0;
+    B.appendChild(h(`<div class="qtext">${LT(e.q)}</div>`));
+    const tabs = ws.length > 1 ? h(`<div class="rb-tabs segm" role="tablist">${ws.map((w, i) => `<button type="button" role="tab" data-i="${i}" class="${i ? '' : 'on'}" aria-selected="${!i}">${esc(I18('Harita'))} ${i + 1}</button>`).join('')}</div>`) : null;
+    if (tabs) B.appendChild(tabs);
+    const stage = h('<div class="rb-stage"></div>'); B.appendChild(stage);
+    const view = ROBOT.view(stage, ws[0], robotOpts());
+    const pick = (i) => { cur = i; if (tabs) $$('button', tabs).forEach((b, k) => { b.classList.toggle('on', k === i); b.setAttribute('aria-selected', k === i); }); view.draw(ws[i]); };
+    if (tabs) $$('button', tabs).forEach(b => b.addEventListener('click', () => { pick(+b.dataset.i); sndTap(); }));
+    const host = h('<div></div>'); B.appendChild(host);
+    const ed = editor(host, e.starter || '', { lang: 'robot', min: 120, onChange: (v) => { L.btn.disabled = !v.trim() || L.busy; }, onRun: () => run() });
+    const tools = h(`<div class="ed-tools"><button class="btn small sig run" type="button">${IC.play} ${esc(I18('Çalıştır'))}</button><button class="btn small ghost cmd" type="button">${IC.book} ${esc(I18('Komutlar'))}</button><button class="btn small ghost hb" type="button">${IC.bulb} ${esc(I18('İpucu'))}</button><button class="btn small ghost sb" type="button">${IC.eye} ${esc(I18('Çözümü gör'))}</button>${e.starter ? `<button class="btn small ghost rs" type="button">${IC.reset} ${esc(I18('Baştan'))}</button>` : ''}</div>`);
+    B.appendChild(tools);
+    const hintBox = h('<div></div>'), out = h('<div></div>'); B.append(hintBox, out);
+    const status = (r) => {
+      const st = r.st; const lines = [];
+      if (r.err) lines.push(`<span class="err">${r.err}</span>`);
+      else if (st.crash) lines.push(`<span class="err">${esc(ROBOT.msg('crash'))}</span>`);
+      else if (st.tooMany) lines.push(`<span class="err">${esc(ROBOT.msg('many'))}</span>`);
+      const body = (r.out ? esc(r.out) + '\n' : '') + lines.join('\n');
+      return `<div class="console"><div class="cb"><span>${esc(I18('Çıktı'))}</span><span>${r.err || st.crash || st.tooMany ? '✗' : '✓'}</span></div><pre>${body || `<span class="dimc">${esc(I18('(çıktı yok)'))}</span>`}</pre></div>`;
+    };
+    const run = async () => {
+      const rb = $('.run', tools); rb.disabled = true; out.innerHTML = '<div class="running">…</div>';
+      const r = await ROBOT.exec(ed.get(), ws[cur]); S.codeRuns = (S.codeRuns || 0) + 1; quest('runs', 1); save();
+      out.innerHTML = status(r); if (r.errLine && ed.mark) ed.mark(r.errLine);
+      view.play(r, () => { rb.disabled = false; });
+    };
+    $('.run', tools).addEventListener('click', run);
+    $('.cmd', tools).addEventListener('click', () => { const box = h(`<div><h3 style="margin:0 0 10px">${esc(I18('Robot komutları'))}</h3>${ROBOT.helpHTML()}</div>`); sheet(box); });
+    $('.hb', tools).addEventListener('click', () => {
+      L.usedHint = true; L.hints++;
+      const skel = e.sol.split('\n').map(x => x.replace(/\(([^()]*)\)/g, (m, a) => a.trim() ? '(…)' : '()').replace(/^(\s*)(?!for\b|while\b|if\b|elif\b|else\b|def\b)([a-z_]+)(?=\()/, (m, sp, w) => sp + (ROBOT.API.includes(w) ? w : '…'))).join('\n');
+      hintBox.innerHTML = `<div class="hintbox">${IC.bulb}<div><b>${esc(I18('İskelet'))}</b><pre class="codeblock">${hlx(skel, 'robot')}</pre></div></div>`;
+    });
+    $('.sb', tools).addEventListener('click', () => confirmSheet(I18('Çözüm gösterilsin mi?'), I18('Çözümü görürsen bu soru doğru sayılmaz ama yanlış da sayılmaz; tekrar etmen için sona eklenir.'), I18('Göster'), false, () => {
+      L.usedHint = true; L.hints++; L.peeked = true;
+      hintBox.innerHTML = `<div class="hintbox">${IC.eye}<div><b>${esc(I18('Örnek çözüm'))}</b><pre class="codeblock">${hlx(ROBOT.annotate(e.sol), 'robot')}</pre><button class="btn small ghost use" type="button" style="margin-top:8px">${IC.copy} ${esc(I18('Editöre koy'))}</button></div></div>`;
+      $('.use', hintBox).addEventListener('click', () => ed.set(e.sol));
+    }));
+    const rs = $('.rs', tools); rs && rs.addEventListener('click', () => ed.set(e.starter || ''));
+    L.ed = ed; L.robot = { view, pick, out, status }; L.btn.disabled = !ed.get().trim();
+  }
   async function onCheck(L) {
     if (L.busy) return;
     const e = L.cur.e; const lang = exLang(L);
@@ -1430,6 +1493,16 @@
       if (!ok) { sol = e.tokens.join(' ').replace(/ ,/g, ','); msg = 'Doğru sıralama:'; }
     } else if (e.t === 'write') { L.busy = true; L.btn.disabled = true; const c = await SQ.checkAsync(L.ed.get(), e.sol, e.world); L.busy = false; ok = c.ok; msg = SQ.whyText(c); if (!ok) sol = NOTE.annotate(e.sol, 'sql'); else extraHTML = solNote(e.sol, 'sql'); }
     else if (e.t === 'dml') { L.busy = true; L.btn.disabled = true; const c = await SQ.checkDMLAsync(L.ed.get(), e.sol, e.verify, e.world); L.busy = false; ok = c.ok; msg = ok ? `${c.user.changes} satır etkilendi.` : (c.why === 'error' ? SQ.whyText(c) : 'Sonuç beklenenle aynı değil.'); if (!ok) sol = NOTE.annotate(e.sol, 'sql'); else extraHTML = solNote(e.sol, 'sql'); }
+    else if (e.t === 'robot') {
+      L.busy = true; L.btn.disabled = true; L.btn.textContent = '…';
+      let c; try { c = await ROBOT.check(L.ed.get(), e); } catch (x) { c = { ok: false, msg: String(x) }; }
+      L.busy = false; L.btn.textContent = 'Kontrol et';
+      ok = c.ok; msg = c.msg || '';
+      S.codeRuns = (S.codeRuns || 0) + 1;
+      if (c.res && L.robot) { L.robot.pick(c.wi || 0); L.robot.out.innerHTML = L.robot.status(c.res); L.robot.view.play(c.res); if (!ok && c.res.errLine && L.ed.mark) L.ed.mark(c.res.errLine); }
+      if (ok && !L.peeked && e.sol) extraHTML += solNote(e.sol, 'robot');
+      if (ok && L.peeked) { ok = false; L.noPenalty = true; msg = I18('Çözümü gördüğün için bu soru doğru sayılmadı. Sona ekledim; bir de kendin yaz!'); L.peeked = false; L.peekRetry = true; }
+    }
     else if (e.t === 'code') {
       L.busy = true; L.btn.disabled = true; L.btn.textContent = '…';
       const code = L.ed.get(); let c;
@@ -1446,13 +1519,14 @@
     const counts = !e.extra && !L.l.project;
     if (ok) {
       L.solved++; S.correct++; L.combo++; L.maxCombo = Math.max(L.maxCombo, L.combo); S.bestCombo = Math.max(S.bestCombo, L.combo); sndOk();
-      quest('combo', L.combo); if (e.t === 'write' || e.t === 'dml' || e.t === 'code') quest('write', 1);
+      quest('combo', L.combo); if (e.t === 'write' || e.t === 'dml' || e.t === 'code' || e.t === 'robot') quest('write', 1);
       if (L.review === 'mistakes' || L.cur.retry) S.mistakes = S.mistakes.filter(m => !(m.l === ref.l && m.i === ref.i));
       if (!msg || msg === 'Doğru!') msg = '';
     } else {
       L.codeFail = L.codeFail || new Set();
-      const penal = !L.noPenalty && !(e.t === 'code' && L.codeFail.has(L.cur.i)); L.noPenalty = false;
-      if (e.t === 'code') L.codeFail.add(L.cur.i);
+      const codeLike = e.t === 'code' || e.t === 'robot';
+      const penal = !L.noPenalty && !(codeLike && L.codeFail.has(L.cur.i)); L.noPenalty = false;
+      if (codeLike) L.codeFail.add(L.cur.i);
       if (penal) L.mistakes++; L.combo = 0; sndBad();
       L.wrong = L.wrong || new Set(); L.wrong.add(L.cur.i);
       if (counts && L.review !== 'quiz' && !S.mistakes.some(m => m.l === ref.l && m.i === ref.i)) S.mistakes.push(ref);
@@ -1462,11 +1536,11 @@
     }
     save(); setProgress(L);
     const title = ok ? PRAISE[Math.floor(Math.random() * PRAISE.length)] : 'Henüz değil';
-    const fb = h(`<div class="fb ${ok ? 'good' : 'bad'}" role="alert"><div class="in"><div class="fb-row">${UI.mascot(ok ? (L.combo >= 3 ? 'cheer' : 'happy') : 'sad', 54)}<div style="flex:1"><h4>${esc(title)}</h4>${msg ? `<p>${msg}</p>` : ''}</div></div>${extraHTML}${sol ? `<pre class="codeblock" style="margin:0 0 12px">${hlx(sol, lang)}</pre>` : ''}<button class="btn" type="button">${ok ? 'Devam' : e.t === 'code' ? I18('Düzeltip tekrar dene') : 'Devam'}</button></div></div>`);
+    const fb = h(`<div class="fb ${ok ? 'good' : 'bad'}" role="alert"><div class="in"><div class="fb-row">${UI.mascot(ok ? (L.combo >= 3 ? 'cheer' : 'happy') : 'sad', 54)}<div style="flex:1"><h4>${esc(title)}</h4>${msg ? `<p>${msg}</p>` : ''}</div></div>${extraHTML}${sol ? `<pre class="codeblock" style="margin:0 0 12px">${hlx(sol, lang)}</pre>` : ''}<button class="btn" type="button">${ok ? 'Devam' : (e.t === 'code' || e.t === 'robot') ? I18('Düzeltip tekrar dene') : 'Devam'}</button></div></div>`);
     document.body.appendChild(fb);
     L.btn.disabled = true;
     // Kod sorusunda yanlışta aynı soruda kalıp düzeltmeye izin ver (sorudan çıkmadan)
-    if (!ok && e.t === 'code' && !L.peekRetry) {
+    if (!ok && (e.t === 'code' || e.t === 'robot') && !L.peekRetry) {
       $('.btn', fb).addEventListener('click', () => { fb.remove(); if (!L.practice && S.hearts <= 0) return failLesson(L); L.queue.pop(); L.cur.retry = true; L.btn.disabled = !L.ed.get().trim(); });
     } else { L.peekRetry = false; $('.btn', fb).addEventListener('click', () => { fb.remove(); if (!L.practice && S.hearts <= 0) return failLesson(L); nextEx(L); }); }
     $('.btn', fb).focus({ preventScroll: true });
@@ -1833,8 +1907,24 @@
     python: '# Python konsolu: istediğini dene\nad = input("Adın ne? ")\nfor i in range(3):\n    print(f"{i + 1}. Merhaba {ad}!")'
   };
   const PG_HTML = '<div class="kart"><h2>Latte</h2><p class="fiyat">75 TL</p><a class="btn" href="#">Sipariş ver</a></div>';
+  // Robot atölyesi: serbest harita, her şey bir arada (engel, çizgi, karanlık, pil, bayrak, LED ekran)
+  const RB_PLAY = { map: ['R....#..', '.##..#.G', '..~~~...', '#.-----*', '..*.#...'], dir: 'E', matrix: true };
+  const RB_START = '# Quatro’yu serbestçe kodla. Komutlar için “Komutlar”a bak.\nisik("mavi")\nwhile not engel_var():\n    ileri()\n    if pil_var():\n        pil_al()\nses("do")\nled(2, 2)\n';
+  function robotPlayground(v, tr) {
+    S.pg = S.pg || {};
+    const w = h(`<div class="wrap"><div class="kicker">${esc(tr.name)}</div><div class="h1">${esc(I18('Robot atölyesi'))}</div><p class="sub">${esc(I18('Haritada engel, çizgi, karanlık bölge, pil ve bayrak var. Quatro’yu dilediğin gibi kodla ve Çalıştır’a bas.'))}</p>
+      <div class="rb-stage"></div><div class="eh"></div><div class="ed-tools"><button class="btn small sig run" type="button">${IC.play} ${esc(I18('Çalıştır'))}</button><button class="btn small ghost cmd" type="button">${IC.book} ${esc(I18('Komutlar'))}</button><button class="btn small ghost rs" type="button">${IC.reset} ${esc(I18('Örneğe dön'))}</button></div><div class="out"></div></div>`);
+    v.appendChild(w);
+    const view = ROBOT.view($('.rb-stage', w), RB_PLAY, robotOpts());
+    const ed = editor($('.eh', w), S.pg.pg_robot || RB_START, { lang: 'robot', min: 200, onChange: (val) => { S.pg.pg_robot = val; clearTimeout(w._sv); w._sv = setTimeout(save, 800); }, onRun: () => run() });
+    const run = async () => { const rb = $('.run', w); rb.disabled = true; S.codeRuns = (S.codeRuns || 0) + 1; quest('runs', 1); save(); const r = await ROBOT.exec(ed.get(), RB_PLAY); const st = r.st; $('.out', w).innerHTML = `<div class="console"><div class="cb"><span>${esc(I18('Çıktı'))}</span><span>${r.err || st.crash ? '✗' : '✓'}</span></div><pre>${esc(r.out || '')}${r.err ? `<span class="err">${r.err}</span>` : st.crash ? `<span class="err">${esc(ROBOT.msg('crash'))}</span>` : st.tooMany ? `<span class="err">${esc(ROBOT.msg('many'))}</span>` : ''}${!r.out && !r.err && !st.crash && !st.tooMany ? `<span class="dimc">${esc(I18('(çıktı yok)'))}</span>` : ''}</pre></div>`; if (r.errLine && ed.mark) ed.mark(r.errLine); view.play(r, () => { rb.disabled = false; }); };
+    $('.run', w).addEventListener('click', run);
+    $('.cmd', w).addEventListener('click', () => sheet(h(`<div><h3 style="margin:0 0 10px">${esc(I18('Robot komutları'))}</h3>${ROBOT.helpHTML()}</div>`)));
+    $('.rs', w).addEventListener('click', () => { ed.set(RB_START); toast('Örnek kod geri yüklendi.'); });
+  }
   function viewPlayground(v) {
     const tr = curTrack(); const lang = tr.lang; const key = 'pg_' + lang;
+    if (lang === 'robot') return robotPlayground(v, tr);
     S.pg = S.pg || {};
     const w = h(`<div class="wrap"><div class="kicker">${esc(tr.name)}</div><div class="h1">${CON(lang) ? esc(tr.name) + ' ' + I18('konsolu') : 'Canlı atölye'}</div><p class="sub">${CON(lang) ? 'Kodunu yaz, girdileri alttaki kutuya satır satır gir ve çalıştır. Kodun cihazında çalışır.' : 'Yazdıkça önizleme güncellenir. Kodun yalnızca bu cihazda, yalıtılmış bir pencerede çalışır.'}</p>
       ${lang === 'css' ? `<details class="html-ref"><summary>${esc(I18('HTML işaretlemesini göster'))}</summary><pre class="codeblock" style="margin-top:0">${UI.hlLang(PG_HTML.replace(/></g, '>\n<'), 'html')}</pre></details>` : ''}
@@ -1930,7 +2020,7 @@
     return [
       ['İlk adım', 'İlk dersini bitir.', lessons >= 1, IC.star], ['3 gün seri', '3 gün üst üste ders yap.', S.best >= 3, IC.pulse], ['7 gün seri', 'Bir hafta boyunca her gün ders yap.', S.best >= 7, IC.pulse],
       ['Kusursuz 5', '5 dersi hiç hata yapmadan bitir.', S.perfect >= 5, IC.check], ['Kombo ustası', 'Arka arkaya 10 doğru cevap ver.', S.bestCombo >= 10, IC.bolt], ['Görev avcısı', '15 günlük görev ödülü topla.', S.qDone >= 15, IC.chest],
-      ['JOIN ustası', 'SQL’de Zor seviyeyi (JOIN) bitir.', cdone('sql', 3), IC.compass], ['Grup lideri', 'SQL’de Orta seviyeyi (GROUP BY) bitir.', cdone('sql', 2), IC.money], ['SQL uzmanı', 'SQL’de bütün seviyeleri bitir.', SQ.UNITS.every(u => u.lessons.every(l => S.done[l.id])), IC.crown], ['Altı dilli', 'Altı dilin hepsinde en az bir ders bitir.', TRACK_IDS.every(id => trackDone(id) > 0), IC.globe], ['Uzman', 'Herhangi bir dilde Uzman seviyesini bitir.', TRACK_IDS.some(id => cdone(id, 4)), IC.crown],
+      ['JOIN ustası', 'SQL’de Zor seviyeyi (JOIN) bitir.', cdone('sql', 3), IC.compass], ['Grup lideri', 'SQL’de Orta seviyeyi (GROUP BY) bitir.', cdone('sql', 2), IC.money], ['SQL uzmanı', 'SQL’de bütün seviyeleri bitir.', SQ.UNITS.every(u => u.lessons.every(l => S.done[l.id])), IC.crown], ['Altı dilli', 'Altı dilin hepsinde en az bir ders bitir.', LANG_IDS.every(id => trackDone(id) > 0), IC.globe], ['Uzman', 'Herhangi bir dilde Uzman seviyesini bitir.', TRACK_IDS.some(id => cdone(id, 4)), IC.crown],
       ['İlk lab', 'Bir lab görevini çöz.', Object.values(S.labs).some(a => a.length), IC.flag], ['Bordro avcısı', 'Bordro Skandalı labını bitir.', labDone('bordro'), IC.money], ['Dedektif', 'Gece Yarısı Girişleri labını bitir.', labDone('gece'), IC.door],
       ['Kapı kırıcı', 'SQL Injection labını bitir.', labDone('sqli'), IC.bug], ['Adalet', 'Maaş Adaleti Raporu labını bitir.', labDone('adalet'), IC.scale], ['1000 XP', '1000 XP topla.', S.xp >= 1000, IC.bolt],
       ['Terminal kurdu', 'Terminalde 50 sorgu çalıştır.', S.runs >= 50, IC.term], ['Hata avcısı', '100 soruyu doğru cevapla.', S.correct >= 100, IC.target], ['Koleksiyoncu', '500 çipe ulaş.', S.gems >= 500, IC.chip],
@@ -1982,7 +2072,7 @@
       <div class="sec-title">Rozetler <span class="mute" style="font:600 13px var(--mono)">${B.filter(b => b[2]).length}/${B.length}</span></div><div class="badges"></div>
       <div class="sec-title">Ayarlar</div><div class="card settings"></div>
       <div class="sec-title">Hesap ve veriler</div><div class="card data"></div>
-      <div class="sec-title">Hakkında</div><div class="card"><p style="margin:0 0 8px"><b>QuaTro Codlab</b> · <span>sürüm</span> <span class="notr">${esc(window.APP_VERSION || '')}</span> · QuaTro Studio</p><p class="sub" style="margin:0 0 8px">${esc(I18('Geliştiriciler'))}: <b class="notr">${esc(CREDITS)}</b></p><p class="sub" style="margin:0">Dersler ve kod çalıştırma cihazında çalışır. Hesabın; ilerleme yedeği, lig ve arkadaşlar içindir. Veritabanlarındaki kişiler ve kurumlar hayalidir.</p><p style="margin:10px 0 0;display:flex;gap:14px;flex-wrap:wrap"><a href="kosullar.html" class="link" style="min-height:0;padding:0">Kullanım koşulları</a><a href="gizlilik.html" class="link" style="min-height:0;padding:0">Gizlilik politikası</a><a href="lisanslar.html" class="link" style="min-height:0;padding:0">Açık kaynak lisansları</a></p><p class="sub" style="margin:10px 0 0;font-size:12px">SQL, Python, JavaScript, C# ve diğer adlar sahiplerinin markalarıdır; QuaTro Codlab bu kuruluşlarla bağlantılı değildir.</p></div></div>`);
+      <div class="sec-title">Hakkında</div><div class="card"><p style="margin:0 0 8px"><b>QuaTro CodLab</b> · <span>sürüm</span> <span class="notr">${esc(window.APP_VERSION || '')}</span> · QuaTro Studio</p><p class="sub" style="margin:0 0 8px">${esc(I18('Geliştiriciler'))}: <b class="notr">${esc(CREDITS)}</b></p><p class="sub" style="margin:0">Dersler ve kod çalıştırma cihazında çalışır. Hesabın; ilerleme yedeği, lig ve arkadaşlar içindir. Veritabanlarındaki kişiler ve kurumlar hayalidir.</p><p style="margin:10px 0 0;display:flex;gap:14px;flex-wrap:wrap"><a href="kosullar.html" class="link" style="min-height:0;padding:0">Kullanım koşulları</a><a href="gizlilik.html" class="link" style="min-height:0;padding:0">Gizlilik politikası</a><a href="lisanslar.html" class="link" style="min-height:0;padding:0">Açık kaynak lisansları</a></p><p class="sub" style="margin:10px 0 0;font-size:12px">SQL, Python, JavaScript, C# ve diğer adlar sahiplerinin markalarıdır; QuaTro CodLab bu kuruluşlarla bağlantılı değildir.</p></div></div>`);
     v.appendChild(w);
     UI.avatarLive($('.pav3', w), P.avatar, 120, { wave: true, label: avDesc(P.avatar) });
     $('.pav-ed', w).addEventListener('click', () => editProfile(true));
@@ -2035,12 +2125,12 @@
     if (isGuest()) {
       act(IC.sparkle, 'Ücretsiz hesap oluştur', 'Tüm dersler, projeler, lablar ve lig açılır; ilerlemen yeni hesabına taşınır.', () => requireAccount());
     act(IC.reset, 'İlerlemeyi sıfırla', 'XP, seri, dersler, lablar ve projeler silinir; hesap kalır.', () => confirmSheet('İlerleme silinsin mi?', 'XP, seri, dersler, çipler, lab ve proje puanların silinir. Geri alınamaz.', 'Sıfırla', true, () => { const t0 = S.track; S = defProg(); S.track = t0; save(); renderTop(); go('me'); toast('İlerleme sıfırlandı.'); }));
-    act(IC.bug, 'Hata günlüğü', 'Bir sorun yaşarsan bu kaydı kopyalayıp bize iletebilirsin.', () => { let log = []; try { log = JSON.parse(localStorage.getItem('sqllab_errlog') || '[]'); } catch (e) { } const box = h(`<div><h3 style="margin:0 0 6px">Hata günlüğü</h3><p class="sub">${log.length ? log.length + ' kayıt' : 'Kayıt yok. Her şey yolunda görünüyor.'}</p>${log.length ? `<pre class="codeblock" style="max-height:40vh;overflow:auto">${esc(log.join('\n'))}</pre><button class="btn block" type="button">Kopyala</button>` : ''}</div>`); sheet(box); const b = $('.btn', box); b && b.addEventListener('click', () => copyText('Codlab ' + navigator.userAgent + '\n' + log.join('\n'))); });
+    act(IC.bug, 'Hata günlüğü', 'Bir sorun yaşarsan bu kaydı kopyalayıp bize iletebilirsin.', () => { let log = []; try { log = JSON.parse(localStorage.getItem('sqllab_errlog') || '[]'); } catch (e) { } const box = h(`<div><h3 style="margin:0 0 6px">Hata günlüğü</h3><p class="sub">${log.length ? log.length + ' kayıt' : 'Kayıt yok. Her şey yolunda görünüyor.'}</p>${log.length ? `<pre class="codeblock" style="max-height:40vh;overflow:auto">${esc(log.join('\n'))}</pre><button class="btn block" type="button">Kopyala</button>` : ''}</div>`); sheet(box); const b = $('.btn', box); b && b.addEventListener('click', () => copyText('CodLab ' + navigator.userAgent + '\n' + log.join('\n'))); });
       act(IC.logout, 'Misafir modundan çık', 'Karşılama ekranına dön. Misafir ilerlemen bu cihazda kalır.', logout);
     } else {
       act(IC.cloud, 'Hesabım', `${esc((P.cloud && P.cloud.email) || '')} · senkron, çıkış ve hesap silme`, () => window.CLOUD && CLOUD.accountSheet());
     act(IC.reset, 'İlerlemeyi sıfırla', 'XP, seri, dersler, lablar ve projeler silinir; hesap kalır.', () => confirmSheet('İlerleme silinsin mi?', 'XP, seri, dersler, çipler, lab ve proje puanların silinir. Geri alınamaz.', 'Sıfırla', true, () => { const t0 = S.track; S = defProg(); S.track = t0; save(); renderTop(); go('me'); toast('İlerleme sıfırlandı.'); }));
-    act(IC.bug, 'Hata günlüğü', 'Bir sorun yaşarsan bu kaydı kopyalayıp bize iletebilirsin.', () => { let log = []; try { log = JSON.parse(localStorage.getItem('sqllab_errlog') || '[]'); } catch (e) { } const box = h(`<div><h3 style="margin:0 0 6px">Hata günlüğü</h3><p class="sub">${log.length ? log.length + ' kayıt' : 'Kayıt yok. Her şey yolunda görünüyor.'}</p>${log.length ? `<pre class="codeblock" style="max-height:40vh;overflow:auto">${esc(log.join('\n'))}</pre><button class="btn block" type="button">Kopyala</button>` : ''}</div>`); sheet(box); const b = $('.btn', box); b && b.addEventListener('click', () => copyText('Codlab ' + navigator.userAgent + '\n' + log.join('\n'))); });
+    act(IC.bug, 'Hata günlüğü', 'Bir sorun yaşarsan bu kaydı kopyalayıp bize iletebilirsin.', () => { let log = []; try { log = JSON.parse(localStorage.getItem('sqllab_errlog') || '[]'); } catch (e) { } const box = h(`<div><h3 style="margin:0 0 6px">Hata günlüğü</h3><p class="sub">${log.length ? log.length + ' kayıt' : 'Kayıt yok. Her şey yolunda görünüyor.'}</p>${log.length ? `<pre class="codeblock" style="max-height:40vh;overflow:auto">${esc(log.join('\n'))}</pre><button class="btn block" type="button">Kopyala</button>` : ''}</div>`); sheet(box); const b = $('.btn', box); b && b.addEventListener('click', () => copyText('CodLab ' + navigator.userAgent + '\n' + log.join('\n'))); });
       act(IC.logout, 'Çıkış yap', 'Karşılama ekranına dön. Tekrar giriş yaptığında ilerlemen hesabından yüklenir.', logout);
       act(IC.trash, 'Hesabımı sil', 'Hesabın ve tüm verilerin sunucudan ve bu cihazdan kalıcı olarak silinir.', () => window.CLOUD ? CLOUD.deleteAccount() : deleteAccount(), 'danger');
     }
@@ -2111,7 +2201,7 @@
     javascript: ['“JavaScript ile Programlama”', 'Değişkenler · Kararlar · Döngüler · Diziler · Fonksiyonlar · Nesneler · Sınıflar · Hata yönetimi'],
     csharp: ['“C# ile Programlama”', 'Türler · Kararlar · Döngüler · Diziler · Metotlar · Koleksiyonlar · Sınıflar · Kalıtım · LINQ']
   };
-  const SITE = 'https://geylanikaragenc.github.io/codlab/';
+  const SITE = 'https://geylanikaragenc.github.io/CodLab/';
   // Sistem paylaşım menüsü; yoksa panoya kopyalar
   async function shareText(title, text, url) {
     try { if (navigator.share) { await navigator.share({ title, text, url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
@@ -2139,7 +2229,7 @@
       <div style="display:flex;gap:10px;margin-top:10px">${vcode ? '' : `<button class="btn ghost vc" style="flex:1" type="button">${IC.shield} ${esc(I18('Doğrulama kodu al'))}</button>`}<button class="btn ghost shr" style="flex:1" type="button">${IC.share} ${esc(I18('Paylaş'))}</button></div></div></div>`);
     page('Sertifika', box);
     const vurl = vcode ? SITE + 'sertifika.html?c=' + encodeURIComponent(vcode) : SITE;
-    $('.shr', box).addEventListener('click', () => shareText(I18('QuaTro Codlab sertifikam'), `${t.name} · ${I18('Tamamlama Belgesi')} · ${P.name}${vcode ? ' · ' + I18('Doğrulama kodu') + ': ' + vcode : ''}`, vurl));
+    $('.shr', box).addEventListener('click', () => shareText(I18('QuaTro CodLab sertifikam'), `${t.name} · ${I18('Tamamlama Belgesi')} · ${P.name}${vcode ? ' · ' + I18('Doğrulama kodu') + ': ' + vcode : ''}`, vurl));
     const vc = $('.vc', box);
     vc && vc.addEventListener('click', async () => {
       if (!window.CLOUD || !CLOUD.user) return requireAccount(I18('Doğrulama kodu için hesabınla giriş yapmalısın.'));
@@ -2149,7 +2239,7 @@
     });
     $('.btn', box).addEventListener('click', () => {
       try {
-        const img = new Image(); img.onload = () => { const c = document.createElement('canvas'); c.width = 1200; c.height = 850; c.getContext('2d').drawImage(img, 0, 0); c.toBlob((b) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `codlab-${id}-${P.username}.png`; document.body.appendChild(a); a.click(); a.remove(); toast('Sertifika indirildi.'); }); };
+        const img = new Image(); img.onload = () => { const c = document.createElement('canvas'); c.width = 1200; c.height = 850; c.getContext('2d').drawImage(img, 0, 0); c.toBlob((b) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `CodLab-${id}-${P.username}.png`; document.body.appendChild(a); a.click(); a.remove(); toast('Sertifika indirildi.'); }); };
         img.onerror = () => toast('İndirme bu ortamda engellendi.');
         img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
       } catch (e) { toast('İndirme bu ortamda engellendi.'); }
@@ -2162,7 +2252,7 @@
   // Diğer modüller (bulut, lig) için dışa açılan yardımcılar
   window.APP = {
     get S() { return S; }, get P() { return P; }, h, $, $$, esc, IC, sheet, page, toast, go, VIEWS, save, saveAcc, addGems, celebrate, confirmSheet, sndOk, sndBad, sndTap, sndWin,
-    levelInfo, rank, daysAgo, closeTop, closeAll, renderTop, streakNow, get tab() { return tab; }, LT: (x) => LT(x), I18, TRACK, TRACK_IDS, quatro, welcome, onboarding, myTracks, tracksSheet, logout, userMsg, badName, requireAccount, forgetAccount, isGuest, openLab
+    levelInfo, rank, daysAgo, closeTop, closeAll, renderTop, streakNow, get tab() { return tab; }, LT: (x) => LT(x), I18, TRACK, TRACK_IDS, quatro, welcome, onboarding, myTracks, tracksSheet, logout, userMsg, badName, requireAccount, forgetAccount, isGuest, openLab, startLesson
   };
   // Yeni sürüm hazır olunca sor; ders ortasında kendiliğinden yenilenmez
   function updateBar(apply) {
@@ -2191,7 +2281,7 @@
   }
   async function logout() { closeAll(); if (window.CLOUD && P && P.cloud) await CLOUD.signOut(); P = null; ACC.cur = null; saveAcc(); welcome(); }
   const ERRLOG = [];
-  window.APP_VERSION = '1.1.0';
+  window.APP_VERSION = '1.2.0';
   window.addEventListener('error', (e) => { if (window.CLOUD && e.message) CLOUD.reportError(e.message, (e.error && e.error.stack) || ((e.filename || '').split('/').pop() + ':' + (e.lineno || '')), tab); ERRLOG.push(new Date().toISOString() + ' ' + (e.message || '') + ' @' + (e.filename || '').split('/').pop() + ':' + (e.lineno || '')); if (ERRLOG.length > 30) ERRLOG.shift(); try { localStorage.setItem('sqllab_errlog', JSON.stringify(ERRLOG)); } catch (x) { } });
   window.addEventListener('unhandledrejection', (e) => { const rm = String(e.reason && e.reason.message || e.reason); if (window.CLOUD && !/fetch|network|load failed/i.test(rm)) CLOUD.reportError('promise: ' + rm, e.reason && e.reason.stack, tab); ERRLOG.push(new Date().toISOString() + ' promise: ' + String(e.reason && e.reason.message || e.reason)); if (ERRLOG.length > 30) ERRLOG.shift(); try { localStorage.setItem('sqllab_errlog', JSON.stringify(ERRLOG)); } catch (x) { } });
   SQ.onWorkerReset = () => toast('Sorgu çok uzun sürdü ve durduruldu; çalışma ortamı yeniden başlatıldı.');
@@ -2199,7 +2289,7 @@
     const st = $('#loadmsg');
     const say = (t) => { if (st) st.innerHTML += `<div>${esc(t)}</div>`; };
     try {
-      say('[*] Codlab motorları yükleniyor…');
+      say('[*] CodLab motorları yükleniyor…');
       try { await SQ.init(window.initSqlJs, { locateFile: (f) => 'vendor/' + f }); }
       catch (e) {
         say('[!] WebAssembly yok, yedek motor yükleniyor…');
@@ -2224,13 +2314,13 @@
       } catch (e) { }
     }
     SQ.W.warm(); netBar();
-    try { const lg = localStorage.getItem('codlab_lang'); if (lg && window.I18N) I18N.set(lg); } catch (e) { }
+    try { const lg = localStorage.getItem('CodLab_lang'); if (lg && window.I18N) I18N.set(lg); } catch (e) { }
     // Oturum: Google dönüşü ya da kayıtlı oturum varsa hesabı yükle
     let sess = null;
     if (cloudOk()) { try { sess = await CLOUD.init(); } catch (e) { } }
     if (sess && sess.user) {
       const id = 'u_' + sess.user.id; let pend = null;
-      try { pend = JSON.parse(localStorage.getItem('codlab_oauth') || 'null'); localStorage.removeItem('codlab_oauth'); } catch (e) { }
+      try { pend = JSON.parse(localStorage.getItem('CodLab_oauth') || 'null'); localStorage.removeItem('CodLab_oauth'); } catch (e) { }
       if (ACC.list.some(a => a.id === id) && !pend && ACC.cur === id) { loadAccount(id); startApp(); return; }
       let remote = null; try { remote = await CLOUD.fetchMine(); } catch (e) { }
       loginWithCloud(sess.user, sess.user.email, remote, false); return;

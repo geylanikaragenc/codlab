@@ -1,4 +1,4 @@
-/* QuaTro Codlab – görsel dil
+/* QuaTro CodLab – görsel dil
    FİKİR: gece çalışan bir yazılım atölyesi. Mühendis defteri + devre kartı.
    YOL: dikey bir "devre hattı"; her ders hatta bağlı bir modül kartı.
    RENK: grafit zemin, mor (birincil) + camgöbeği (sinyal) + kehribar (ödül). Parlak ama sakin.
@@ -563,6 +563,11 @@ html.rm *, html.rm *::before, html.rm *::after { animation: none !important; tra
 .onb-foot { padding: 12px 16px calc(12px + var(--safe-b)); border-top: 1px solid var(--line); background: var(--bg2); }
 .onb-foot .btn { max-width: 608px; margin: 0 auto; display: flex; }
 .onb-q { display: flex; align-items: flex-end; gap: 10px; margin: 6px 0 18px; }
+.onb-lv-n { display: flex; align-items: center; gap: 10px; margin: -6px 0 14px; padding: 8px 12px; border-radius: 14px; background: color-mix(in srgb, var(--tc) 10%, transparent); color: var(--tc); }
+.onb-lv-n .ti { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: color-mix(in srgb, var(--tc) 18%, transparent); }
+.onb-lv-n .ti svg { width: 18px; height: 18px; }
+.onb-lv-n b { flex: 1; }
+.onb-lv-n small { opacity: .8; font-weight: 700; }
 .bubble { position: relative; background: var(--card); border: 1px solid var(--line2); border-radius: 16px 16px 16px 4px; padding: 12px 14px; font: 700 17px/1.35 var(--head); }
 .oi svg { width: 24px; height: 24px; color: var(--sig); }
 .lvl { font-family: var(--mono); color: var(--sig); letter-spacing: 1px; font-size: 14px; }
@@ -906,3 +911,51 @@ code.qopt { display: block; white-space: pre-wrap; font-size: 13px; background: 
 .rw-lk svg { width: 20px; height: 20px; color: var(--dim); } .rw-note { color: var(--gold); font-size: 13.5px; display: flex; gap: 6px; align-items: center; justify-content: center; } .rw-note svg { width: 16px; height: 16px; }
 .badge.rw::after { content: ""; position: absolute; } .badge { position: relative; } .badge.rw .b { box-shadow: 0 0 0 2px color-mix(in srgb, var(--gold) 45%, transparent); }
 .lk-b.ach { background: var(--violet) !important; color: #fff !important; } .lk-b.ach svg { width: 11px; height: 11px; }
+
+/* ---------- Robotik: Quatro ızgara simülatörü ---------- */
+.rb-view { position: relative; margin: 0 0 14px; }
+.rb-svg { display: block; width: 100%; margin: 0 auto; max-height: 300px; background: var(--deep); border: 1px solid var(--line2); border-radius: 14px; padding: 6px; }
+.rb-cell { fill: var(--card); stroke: var(--line); stroke-width: 1; }
+.rb-cell.dark { fill: #030308; stroke: #2a2350; stroke-dasharray: 3 3; }
+.rb-moon { fill: #4b3f8a; }
+.rb-wall rect { fill: #5a2f3a; stroke: #8a4656; stroke-width: 1.5; }
+.rb-wall path { stroke: #8a4656; stroke-width: 2; stroke-linecap: round; opacity: .7; }
+.rb-line { stroke: #e9ecf5; stroke-width: 9; stroke-linecap: round; opacity: .85; }
+.rb-line-dot { fill: #e9ecf5; opacity: .85; }
+.rb-mark { font: 800 17px var(--head); fill: var(--mute); text-anchor: middle; }
+.rb-goal line { stroke: var(--ink); stroke-width: 2.5; stroke-linecap: round; }
+.rb-goal path { fill: #3ee07a; }
+.rb-item rect { fill: var(--gold, #ffd43b); }
+.rb-item .bolt { fill: #1b1d29; }
+.rb-item { transition: opacity .25s, transform .25s; }
+.rb-item.got { opacity: 0; }
+.rb-body { fill: #7c5cff; stroke: #4b2fcf; stroke-width: 1.5; }
+.rb-face { fill: #10121c; }
+.rb-eye { fill: #5ef2ff; }
+.rb-nose { fill: #ffb020; }
+.rb-wheel { fill: #23263a; }
+.rb-led { fill: #2a2d40; stroke: #10121c; stroke-width: 1.5; transition: fill .15s; }
+.rb-led.on { filter: drop-shadow(0 0 5px currentColor); }
+.rb-beam { fill: #fff8d6; opacity: 0; transition: opacity .2s; }
+.rb-bot.beam .rb-beam { opacity: .32; }
+.rb-view.crash .rb-body { fill: var(--bad); }
+.rb-view.crash .rb-svg { animation: rbShake .35s; }
+.rb-view.win .rb-svg { box-shadow: 0 0 0 2px var(--good) inset; }
+@keyframes rbShake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+.rb-hud { position: absolute; top: 10px; right: 12px; display: flex; gap: 6px; pointer-events: none; }
+.rb-say, .rb-note { background: var(--card2); border: 1px solid var(--line2); border-radius: 10px; padding: 3px 9px; font: 700 13px var(--mono); color: var(--ink); }
+.rb-note { color: var(--gold, #ffd43b); }
+.rb-matrix { display: grid; grid-template-columns: repeat(5, 18px); gap: 5px; width: max-content; margin: 10px auto 0; padding: 10px; background: #07080c; border: 1px solid var(--line2); border-radius: 12px; }
+.rb-matrix i { width: 18px; height: 18px; border-radius: 50%; background: #1d1f2c; transition: background .12s, box-shadow .12s; }
+.rb-matrix i.on { background: #ff4d5e; box-shadow: 0 0 8px #ff4d5e; }
+.rb-tabs { margin: 0 0 10px; }
+.rb-help { display: grid; gap: 6px; }
+.rb-help div { display: flex; gap: 10px; align-items: baseline; justify-content: space-between; padding: 7px 10px; background: var(--card2); border-radius: 10px; }
+.rb-help code { font: 600 13px var(--mono); color: var(--sig); white-space: nowrap; }
+.rb-help span { color: var(--mute); font-size: 13px; text-align: right; }
+/* Robotik 3B sahne */
+.rb-scene { position: relative; }
+.rb3d-canvas { display: block; width: 100% !important; height: auto; border-radius: 14px; border: 1px solid var(--line2); background: radial-gradient(120% 90% at 50% 0%, #1d1a3a 0%, var(--deep) 70%); }
+.rb-view.crash .rb3d-canvas { animation: rbShake .35s; box-shadow: 0 0 0 2px var(--bad) inset; }
+.rb-view.win .rb3d-canvas { box-shadow: 0 0 0 2px var(--good) inset; }
+.rb-hint { position: absolute; left: 12px; top: 10px; font: 600 11px var(--mono); color: var(--mute); opacity: .75; pointer-events: none; }
