@@ -1367,7 +1367,7 @@
       const ic = h(`<div class="info-wrap"><div class="info-m">${UI.mascot('happy', 60)}</div><div class="info-card"><h3>${esc(LT(e.title))}</h3><div class="ib">${LT(e.body)}</div>${e.code ? `<pre class="codeblock">${hlx(e.code, lang)}</pre>` : ''}</div></div>`);
       B.appendChild(ic);
       // Sesli okuma: cihazın kendi ses motoru (ücretsiz, çevrimdışı)
-      if ('speechSynthesis' in window) {
+      if (TTS_ON && 'speechSynthesis' in window) {
         const sp = h(`<button class="btn small ghost listen" type="button" aria-label="${esc(I18('Dinle'))}">${IC.speaker} ${esc(I18('Dinle'))}</button>`);
         // Okuma: arayüz dilinin en doğal sesi; SQL/kod terimleri ve kod parçaları İngilizce sesle (speak.js)
         const spLbl = (on) => { sp.innerHTML = `${on ? IC.x : IC.speaker} ${esc(I18(on ? 'Durdur' : 'Dinle'))}`; sp.classList.toggle('on', on); };
@@ -2591,6 +2591,8 @@
      15. BAŞLAT
      ========================================================= */
   // Diğer modüller (bulut, lig) için dışa açılan yardımcılar
+  // Sesli okuma (Dinle) şimdilik kapalı; ElevenLabs sesleri eklenince true yapılacak
+  var TTS_ON = false;
   window.APP = {
     get S() { return S; }, get P() { return P; }, h, $, $$, esc, IC, sheet, page, toast, go, VIEWS, save, saveAcc, addGems, celebrate, confirmSheet, sndOk, sndBad, sndTap, sndWin,
     levelInfo, rank, daysAgo, closeTop, closeAll, renderTop, streakNow, get tab() { return tab; }, LT: (x) => LT(x), I18, TRACK, TRACK_IDS, quatro, welcome, onboarding, myTracks, tracksSheet, logout, userMsg, badName, requireAccount, forgetAccount, isGuest, openLab, startLesson, badges, awards, achPage, get RW() { return RW; }, SKINS, FRAMES, TITLES, PBG
