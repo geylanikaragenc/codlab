@@ -1092,3 +1092,13 @@ code.qopt { display: block; white-space: pre-wrap; font-size: 13px; background: 
 .mkt-gems i { width: 10px; height: 10px; border-radius: 3px; background: var(--gold); opacity: .75; margin-left: -4px; transform: rotate(45deg); }
 .mkt-pack b { font: 700 22px var(--head); } .mkt-price { margin-top: 6px; padding: 4px 12px; border-radius: 999px; background: var(--pri); color: #fff; font-weight: 700; font-size: 13px; }
 .mkt-legal { font-size: 12px; margin-top: 16px; line-height: 1.5; }
+
+/* Yardım ve SSS */
+.help-card h3 { margin: 0 0 6px; font-size: 16px; }
+.help-card p, .faq p { margin: 0; line-height: 1.55; }
+.helpp .card, .faqp .card { margin-bottom: 10px; }
+.faq summary { cursor: pointer; font-weight: 700; list-style: none; display: flex; justify-content: space-between; gap: 10px; }
+.faq summary::after { content: '+'; color: var(--sig); font: 700 18px var(--mono); }
+.faq[open] summary::after { content: '–'; }
+.faq[open] summary { margin-bottom: 8px; }
+.faqb { width: 100%; margin-top: 6px; }

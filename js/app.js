@@ -92,6 +92,8 @@
      ========================================================= */
   function applySettings() {
     const st = P ? P.set : defSet(), r = document.documentElement;
+    if (st.music === undefined) st.music = true; if (st.mvol === undefined) st.mvol = 0.5;
+    try { window.MUSIC && MUSIC.configure(st.music, st.mvol); } catch (e) { }
     const [a1, a2] = ACCENTS[st.accent] || ACCENTS[0];
     r.style.setProperty('--pri', a1); r.style.setProperty('--pri2', a2);
     r.classList.toggle('rm', !!st.rm);
@@ -2367,6 +2369,108 @@
     $$('.ach-seg button', w).forEach((b, i) => b.addEventListener('click', () => { tab = i; render(); sndTap(); }));
     render();
   }
+  /* Ayarlar sayfası: profildeki ayarlar, hesap/veriler ve hakkında bölümü buraya taşındı */
+  const HELP = [
+    ['Başlarken', 'Getting started', 'Erste Schritte', 'Ana menüden bir alan seç (Python, SQL, C#…) ve “Başla”ya dokun. Her ders kısa bir anlatım, örnek ve alıştırmalardan oluşur. Ders bitince XP ve çip kazanırsın.', 'Pick a track on the home screen (Python, SQL, C#…) and tap “Start”. Each lesson has a short explanation, an example and exercises. Finishing earns XP and chips.', 'Wähle auf dem Startbildschirm einen Bereich (Python, SQL, C# …) und tippe auf „Start“. Jede Lektion hat eine kurze Erklärung, ein Beispiel und Übungen. Am Ende gibt es XP und Chips.'],
+    ['Kod alıştırmaları', 'Code exercises', 'Code-Übungen', 'Kodunu yaz, “Çalıştır” ile dene, hazır olunca “Kontrol et”e dokun. Takılırsan ipucuna bak. Yanlışlar enerjini azaltır; enerji zamanla dolar.', 'Write your code, try it with “Run”, then tap “Check”. Stuck? Use the hint. Mistakes cost energy, which refills over time.', 'Schreib deinen Code, teste ihn mit „Ausführen“ und tippe dann auf „Prüfen“. Hängst du fest, nutze den Tipp. Fehler kosten Energie, die sich mit der Zeit auffüllt.'],
+    ['Konsol ve girdi', 'Console and input', 'Konsole und Eingabe', 'Konsol sekmesinde istediğin kodu çalıştırabilirsin. Program girdi isterse (input, prompt, Console.ReadLine) küçük bir pencere açılır; değeri yazıp Gönder’e dokun.', 'In the Console tab you can run any code. When the program asks for input (input, prompt, Console.ReadLine) a small window opens; type the value and tap Send.', 'Im Konsolen-Tab kannst du beliebigen Code ausführen. Fragt das Programm nach einer Eingabe, öffnet sich ein kleines Fenster; tippe den Wert ein und auf Senden.'],
+    ['Lablar', 'Labs', 'Labs', 'Her alanda 5 seviyede 25 senaryolu lab var. Bir seviyeyi açmak için önceki seviyeden 3 lab bitir ya da o seviyenin derslerini tamamla.', 'Each track has 25 scenario labs in 5 levels. Unlock a level by finishing 3 labs of the previous level or its lessons.', 'Jeder Bereich hat 25 Szenario-Labs in 5 Stufen. Eine Stufe öffnet sich nach 3 Labs der vorherigen Stufe oder deren Lektionen.'],
+    ['Seri, görevler ve lig', 'Streak, quests and league', 'Serie, Aufgaben und Liga', 'Her gün en az bir ders yaparak serini korursun. Günlük ve haftalık görevler ek ödül verir. Haftalık ligde XP’ne göre sıralanırsın.', 'Do at least one lesson a day to keep your streak. Daily and weekly quests give extra rewards. In the weekly league you are ranked by XP.', 'Mach jeden Tag mindestens eine Lektion, um deine Serie zu halten. Tägliche und wöchentliche Aufgaben bringen Extras. In der Wochenliga zählt dein XP.'],
+    ['Robot ve ödüller', 'Robot and rewards', 'Roboter und Belohnungen', 'Profilde “Düzenle” ile robotunu tasarla. Başarımlar sayfasındaki Ödüller bölümünden kazandığın temaları, çerçeveleri ve unvanları kullan.', 'Design your robot with “Edit” on your profile. Use earned themes, frames and titles from the Rewards section of Achievements.', 'Gestalte deinen Roboter über „Bearbeiten“ im Profil. Verdiente Themen, Rahmen und Titel findest du unter Belohnungen bei den Erfolgen.'],
+    ['Sorun mu var?', 'Having trouble?', 'Probleme?', 'Uygulamayı kapatıp aç; “Yeni sürüm hazır” şeridi çıkarsa Yenile’ye dokun. Sorun sürerse Ayarlar → Hata günlüğü kaydını kopyalayıp iletisim@quatrostudios.com adresine gönder.', 'Close and reopen the app; if a “New version” bar appears, tap Reload. If it persists, copy Settings → Error log and send it to iletisim@quatrostudios.com.', 'Schließe die App und öffne sie neu; erscheint „Neue Version“, tippe auf Neu laden. Besteht das Problem, kopiere Einstellungen → Fehlerprotokoll und sende es an iletisim@quatrostudios.com.']
+  ];
+  const FAQ = [
+    ['Uygulama ücretli mi?', 'Is the app paid?', 'Ist die App kostenpflichtig?', 'Hayır. Tüm dersler, lablar ve konsol ücretsizdir ve reklam yoktur. İsteğe bağlı VIP ve elmas paketleri Google Play üzerinden sunulacaktır.', 'No. All lessons, labs and the console are free and there are no ads. Optional VIP and gem packs will be offered via Google Play.', 'Nein. Alle Lektionen, Labs und die Konsole sind kostenlos und werbefrei. Optionale VIP- und Edelstein-Pakete kommen über Google Play.'],
+    ['Hesap açmam gerekiyor mu?', 'Do I need an account?', 'Brauche ich ein Konto?', 'Misafir olarak başlayabilirsin. Hesap açarsan ilerlemen buluta yedeklenir, cihazlar arasında taşınır ve lig açılır.', 'You can start as a guest. With an account your progress is backed up, synced across devices and the league opens.', 'Du kannst als Gast starten. Mit Konto wird dein Fortschritt gesichert, geräteübergreifend synchronisiert und die Liga freigeschaltet.'],
+    ['İnternet olmadan çalışır mı?', 'Does it work offline?', 'Funktioniert es offline?', 'Evet. Dersler, lablar ve konsol çevrimdışı çalışır. Lig ve senkron bağlantı gelince devam eder.', 'Yes. Lessons, labs and the console work offline. League and sync resume when you are back online.', 'Ja. Lektionen, Labs und Konsole funktionieren offline. Liga und Synchronisierung laufen weiter, sobald du online bist.'],
+    ['Kodum nerede çalışıyor?', 'Where does my code run?', 'Wo läuft mein Code?', 'Yalnızca kendi cihazında, yalıtılmış bir ortamda. Kodun sunucuya gönderilmez ve internete erişemez.', 'Only on your own device, in an isolated sandbox. Your code is never sent to a server and cannot access the internet.', 'Nur auf deinem Gerät in einer isolierten Umgebung. Dein Code wird nicht an einen Server gesendet und hat keinen Internetzugriff.'],
+    ['Enerjim bitti, ne yapmalıyım?', 'I ran out of energy. What now?', 'Keine Energie mehr – was nun?', 'Enerji zamanla kendiliğinden dolar. Çip dükkânından da doldurabilir ya da tekrar derslerinde enerji harcamadan pratik yapabilirsin.', 'Energy refills over time. You can also refill it in the chip shop or practise in review lessons without using energy.', 'Energie füllt sich mit der Zeit auf. Du kannst sie auch im Chip-Shop auffüllen oder in Wiederholungen ohne Energie üben.'],
+    ['Serimi kaybetmemek için ne yapabilirim?', 'How do I keep my streak?', 'Wie behalte ich meine Serie?', 'Her gün en az bir ders bitir. Seri dondurucu bir günlük boşluğu korur; tatile çıkacaksan Ayarlar → Seri tatili’ni başlat.', 'Finish at least one lesson a day. A streak freeze covers one missed day; going away? Start Settings → Streak holiday.', 'Beende täglich mindestens eine Lektion. Ein Serien-Freeze überbrückt einen Tag; im Urlaub starte Einstellungen → Serienurlaub.'],
+    ['Sertifika alabilir miyim?', 'Can I get a certificate?', 'Bekomme ich ein Zertifikat?', 'Evet. Bir alanın tüm derslerini bitirince profilindeki Sertifikalar bölümünden sertifikanı görüntüleyip paylaşabilirsin.', 'Yes. Finish all lessons of a track and open your certificate from the Certificates section of your profile.', 'Ja. Schließe alle Lektionen eines Bereichs ab und öffne dein Zertifikat im Profil unter Zertifikate.'],
+    ['Müziği nasıl kapatırım?', 'How do I turn off the music?', 'Wie schalte ich die Musik aus?', 'Profil → Ayarlar → Arka plan müziği. Ses seviyesini de aynı yerden değiştirebilirsin.', 'Profile → Settings → Background music. You can change the volume there too.', 'Profil → Einstellungen → Hintergrundmusik. Dort kannst du auch die Lautstärke ändern.'],
+    ['Verilerim nasıl korunuyor?', 'How is my data protected?', 'Wie werden meine Daten geschützt?', 'Yalnızca hizmet için gereken en az veriyi tutarız ve KVKK’ya uygun işleriz. Ayrıntılar Gizlilik politikasında. Hesabını ve tüm verilerini Ayarlar → Hesabım’dan silebilirsin.', 'We keep only the minimum data needed and process it lawfully (KVKK/GDPR). See the Privacy policy. You can delete your account and all data in Settings → My account.', 'Wir speichern nur das Nötigste und verarbeiten es rechtskonform (KVKK/DSGVO). Details in der Datenschutzerklärung. Konto und Daten löschst du unter Einstellungen → Mein Konto.'],
+    ['Kaç yaşında olmalıyım?', 'How old do I need to be?', 'Wie alt muss ich sein?', 'Uygulama 13 yaş ve üzeri içindir. 18 yaşından küçüksen satın alımlar için veli izni gerekir.', 'The app is for ages 13 and up. Under 18, purchases need a parent’s permission.', 'Die App ist ab 13 Jahren. Unter 18 brauchen Käufe die Erlaubnis der Eltern.'],
+    ['Size nasıl ulaşırım?', 'How do I contact you?', 'Wie erreiche ich euch?', 'iletisim@quatrostudios.com adresine yazabilirsin. Bir hata bildiriyorsan Ayarlar → Hata günlüğü kaydını da ekle.', 'Write to iletisim@quatrostudios.com. If reporting a bug, include Settings → Error log.', 'Schreib an iletisim@quatrostudios.com. Bei Fehlern füge Einstellungen → Fehlerprotokoll bei.']
+  ];
+  const L3 = (a, k) => { const l = (P && P.set.lang) || 'tr'; return a[k + (l === 'en' ? 1 : l === 'de' ? 2 : 0)]; };
+  function helpPage() {
+    const w = h(`<div class="helpp">${HELP.map(x => `<div class="card help-card"><h3 class="notr">${esc(L3(x, 0))}</h3><p class="sub notr">${esc(L3(x, 3))}</p></div>`).join('')}
+      <button class="btn ghost faqb" type="button">${esc(I18('Sıkça sorulan sorular'))}</button></div>`);
+    page(I18('Yardım'), w); $('.faqb', w).addEventListener('click', () => { closeTop(); faqPage(); });
+  }
+  function faqPage() {
+    const w = h(`<div class="faqp">${FAQ.map(x => `<details class="card faq"><summary class="notr">${esc(L3(x, 0))}</summary><p class="sub notr">${esc(L3(x, 3))}</p></details>`).join('')}
+      <p class="sub" style="text-align:center;margin-top:14px">${esc(I18('Sorunun burada yoksa:'))} <span class="notr">iletisim@quatrostudios.com</span></p></div>`);
+    page(I18('Sıkça sorulan sorular'), w);
+  }
+  // Ayar değişince sayfa yeniden açılmaz; içerik yerinde yenilenir (geçmiş yığını bozulmaz)
+  function reSettings() { const old = $('.page .setp'); if (old) { const fresh = settingsPage(true); old.replaceWith(fresh); } try { if (tab === 'me') go('me'); } catch (e) { } }
+  function settingsPage(inner) {
+    const w = h(`<div class="setp">
+      <div class="card settings"></div>
+      <div class="sec-title">Hesap ve veriler</div><div class="card data"></div>
+      <div class="sec-title">Hakkında</div><div class="card"><p style="margin:0 0 8px"><b>QuaTro CodLab</b> · <span>sürüm</span> <span class="notr">${esc(window.APP_VERSION || '')}</span> · QuaTro Studio</p><p class="sub" style="margin:0 0 8px">${esc(I18('Geliştiriciler'))}: <b class="notr">${esc(CREDITS)}</b></p><p class="sub" style="margin:0">Dersler ve kod çalıştırma cihazında çalışır. Hesabın; ilerleme yedeği, lig ve arkadaşlar içindir. Veritabanlarındaki kişiler ve kurumlar hayalidir.</p><p style="margin:10px 0 0;display:flex;gap:14px;flex-wrap:wrap"><a href="kosullar.html" class="link" style="min-height:0;padding:0">Kullanım koşulları</a><a href="gizlilik.html" class="link" style="min-height:0;padding:0">Gizlilik politikası</a><a href="lisanslar.html" class="link" style="min-height:0;padding:0">Açık kaynak lisansları</a></p><p class="sub" style="margin:10px 0 0;font-size:12px">SQL, Python, JavaScript, C# ve diğer adlar sahiplerinin markalarıdır; QuaTro CodLab bu kuruluşlarla bağlantılı değildir.</p></div>
+    </div>`);
+    if (!inner) page(I18('Ayarlar'), w);
+    // Ayarlar
+    const st = $('.settings', w); const set = P.set;
+    const tog = (label, key, desc) => { const r = h(`<div class="toggle"><span>${label}${desc ? `<small>${desc}</small>` : ''}</span><button class="sw-t ${set[key] ? 'on' : ''}" type="button" role="switch" aria-checked="${!!set[key]}" aria-label="${esc(label)}"><i></i></button></div>`); $('button', r).addEventListener('click', () => { set[key] = !set[key]; saveAcc(); applySettings(); reSettings(); }); st.appendChild(r); };
+    const seg = (label, key, vals) => { const r = h(`<div class="toggle"><span class="notr">${label}</span><span class="segm">${vals.map(([v, t]) => `<button class="${set[key] === v ? 'on' : ''}" data-v="${v}" type="button">${t}</button>`).join('')}</span></div>`); $$('button', r).forEach(b => b.addEventListener('click', () => { set[key] = isNaN(+b.dataset.v) ? b.dataset.v : +b.dataset.v; saveAcc(); applySettings(); if (key === 'lang' && window.CLOUD) CLOUD.pushProfile().catch(() => { }); reSettings(); })); st.appendChild(r); };
+    tog('Arka plan müziği', 'music', 'Uygulamaya özel, cihazda üretilen sakin müzik.');
+    if (set.music) seg(I18('Müzik sesi'), 'mvol', [[0.2, I18('Düşük')], [0.5, I18('Orta')], [0.9, I18('Yüksek')]]);
+    tog('Ses efektleri', 'sound'); tog('Titreşim', 'haptics'); tog('Hareketi azalt', 'rm', 'Animasyonları, 3B maskotu ve konfetiyi sadeleştirir.');
+    const myl = h(`<div class="toggle"><span>Öğrendiğim diller<small class="notr">${myTracks().map(id => esc(TRACK(id).name)).join(' · ')}</small></span><button class="btn small ghost" type="button">Düzenle</button></div>`);
+    $("button", myl).addEventListener("click", tracksSheet); st.appendChild(myl);
+    seg('Dil / Language / Sprache', 'lang', LANGS);
+    seg(I18('Tema'), 'theme', [['dark', I18('Koyu')], ['light', I18('Aydınlık')], ['system', I18('Sistem')]]);
+    { const sk = SKINS.find(x => x[0] === (set.skin || 'none')) || SKINS[0]; const r = h(`<div class="toggle"><span>${esc(I18('Uygulama teması'))}<small>${esc(I18(sk[1]))} · ${esc(I18('başarımlarla yeni temalar açılır'))}</small></span><button class="btn small ghost" type="button">${esc(I18('Değiştir'))}</button></div>`); $('button', r).addEventListener('click', () => achPage(1)); st.appendChild(r); }
+    seg(I18('Yazı boyutu'), 'font', [[100, I18('Normal')], [112, I18('Büyük')], [125, I18('Çok büyük')]]);
+    seg(I18('Günlük hedef'), 'goal', DAILY.map(d => [d[0], d[0] + ' XP']));
+    const ac = h(`<div class="toggle"${set.skin && set.skin !== 'none' ? ' hidden' : ''}><span>Vurgu rengi</span><span class="accents">${ACCENTS.map(([c, , n], i) => `<button class="${set.accent === i ? 'on' : ''}" style="background:${c}" data-i="${i}" aria-label="${n}" type="button"></button>`).join('')}</span></div>`);
+    $$('button', ac).forEach(b => b.addEventListener('click', () => { set.accent = +b.dataset.i; saveAcc(); applySettings(); reSettings(); })); st.appendChild(ac);
+    const rem = h(`<div class="toggle" style="border:0"><span>Hatırlatma saati<small>Uygulamayı açtığında hedefin eksikse hatırlatır.</small></span><input type="time" class="time" value="${esc(set.remind)}" aria-label="Hatırlatma saati"></div>`);
+    $('input', rem).addEventListener('change', (e) => { set.remind = e.target.value; saveAcc(); toast('Hatırlatma saati kaydedildi.'); if (set.push && window.CLOUD) CLOUD.enablePush(set.remind).catch(() => { }); }); st.appendChild(rem);
+    // Bildirimle hatırlatma (yalnızca hesapla; izin cihazdan istenir)
+    if (!isGuest() && window.CLOUD && CLOUD.pushSupported()) {
+      const pr = h(`<div class="toggle"><span>Bildirimle hatırlat<small>Hatırlatma saatinde, o gün ders yapmadıysan günde en fazla bir bildirim.</small></span><button class="sw-t ${set.push ? 'on' : ''}" type="button" role="switch" aria-checked="${!!set.push}" aria-label="Bildirimle hatırlat"><i></i></button></div>`);
+      const pb = $('button', pr);
+      pb.addEventListener('click', async () => {
+        if (pb.disabled) return; const on = !set.push;
+        const apply = async () => {
+          pb.disabled = true;
+          try { if (on) await CLOUD.enablePush(set.remind); else await CLOUD.disablePush(); set.push = on; saveAcc(); pb.classList.toggle('on', on); pb.setAttribute('aria-checked', on); toast(on ? 'Bildirim açıldı.' : 'Bildirim kapatıldı.'); }
+          catch (e) { toast(CLOUD.errText(e)); } finally { pb.disabled = false; }
+        };
+        if (!on) return apply();
+        // KVKK: bildirim açık rızaya dayanır; aydınlatma metninden ayrı bir açık rıza beyanı alınır (Kurul 2026/347)
+        confirmSheet(I18('Açık rıza: günlük hatırlatma'), I18('Seçtiğim saatte günlük hatırlatma gönderilebilmesi için bildirim abonelik bilgilerimin, hatırlatma saatimin, saat dilimi farkımın, uygulama dilimin ve son bildirim tarihimin işlenmesine ve bildirimin cihazıma ulaştırılması için tarayıcımın ya da işletim sistemimin bildirim hizmetine yurt dışına aktarılmasına açık rıza veriyorum. Rızamı istediğim an bu seçeneği kapatarak geri alabilirim.'), I18('Onaylıyorum, aç'), false, apply);
+      });
+      st.appendChild(pr);
+    }
+    if (!isGuest()) {
+      const pv = h(`<div class="toggle"><span>Profilim aramada görünsün<small>Kapalıysa kişi aramasında çıkmazsın ve profilin yalnızca seni takip edenlere açık olur.</small></span><button class="sw-t ${set.publicProfile !== false ? 'on' : ''}" type="button" role="switch" aria-checked="${set.publicProfile !== false}" aria-label="Profilim aramada görünsün"><i></i></button></div>`);
+      $('button', pv).addEventListener('click', (e) => { const on = set.publicProfile === false; set.publicProfile = on; saveAcc(); e.currentTarget.classList.toggle('on', on); e.currentTarget.setAttribute('aria-checked', on); if (window.CLOUD && CLOUD.user) CLOUD.pushProfile().catch(() => { }); });
+      st.appendChild(pv);
+    }
+    const vac = h(`<div class="toggle" style="border:0"><span>Seri tatili<small>${vacText()}</small></span><button class="btn small ghost" type="button">${S.vac && S.vac.to >= dayNum() ? 'Bitir' : 'Başlat'}</button></div>`);
+    $('button', vac).addEventListener('click', () => vacSheet()); st.appendChild(vac);
+    // Veri
+    const dt = $('.data', w);
+    const act = (ic, t, d, fn, cls) => { const b = h(`<button class="list-btn act ${cls || ''}" type="button"><span class="ai">${ic}</span><span style="flex:1">${t}<small style="font-family:var(--sans)">${d}</small></span></button>`); b.addEventListener('click', fn); dt.appendChild(b); };
+    if (isGuest()) {
+      act(IC.sparkle, 'Ücretsiz hesap oluştur', 'Tüm dersler, projeler, lablar ve lig açılır; ilerlemen yeni hesabına taşınır.', () => requireAccount());
+    act(IC.reset, 'İlerlemeyi sıfırla', 'XP, seri, dersler, lablar ve projeler silinir; hesap kalır.', () => confirmSheet('İlerleme silinsin mi?', 'XP, seri, dersler, çipler, lab ve proje puanların silinir. Geri alınamaz.', 'Sıfırla', true, () => { const t0 = S.track; S = defProg(); S.track = t0; save(); renderTop(); reSettings(); toast('İlerleme sıfırlandı.'); }));
+    act(IC.bug, 'Hata günlüğü', 'Bir sorun yaşarsan bu kaydı kopyalayıp bize iletebilirsin.', () => { let log = []; try { log = JSON.parse(localStorage.getItem('sqllab_errlog') || '[]'); } catch (e) { } const box = h(`<div><h3 style="margin:0 0 6px">Hata günlüğü</h3><p class="sub">${log.length ? log.length + ' kayıt' : 'Kayıt yok. Her şey yolunda görünüyor.'}</p>${log.length ? `<pre class="codeblock" style="max-height:40vh;overflow:auto">${esc(log.join('\n'))}</pre><button class="btn block" type="button">Kopyala</button>` : ''}</div>`); sheet(box); const b = $('.btn', box); b && b.addEventListener('click', () => copyText('CodLab ' + navigator.userAgent + '\n' + log.join('\n'))); });
+      act(IC.logout, 'Misafir modundan çık', 'Karşılama ekranına dön. Misafir ilerlemen bu cihazda kalır.', logout);
+    } else {
+      act(IC.cloud, 'Hesabım', `${esc((P.cloud && P.cloud.email) || '')} · senkron, çıkış ve hesap silme`, () => window.CLOUD && CLOUD.accountSheet());
+    act(IC.reset, 'İlerlemeyi sıfırla', 'XP, seri, dersler, lablar ve projeler silinir; hesap kalır.', () => confirmSheet('İlerleme silinsin mi?', 'XP, seri, dersler, çipler, lab ve proje puanların silinir. Geri alınamaz.', 'Sıfırla', true, () => { const t0 = S.track; S = defProg(); S.track = t0; save(); renderTop(); reSettings(); toast('İlerleme sıfırlandı.'); }));
+    act(IC.bug, 'Hata günlüğü', 'Bir sorun yaşarsan bu kaydı kopyalayıp bize iletebilirsin.', () => { let log = []; try { log = JSON.parse(localStorage.getItem('sqllab_errlog') || '[]'); } catch (e) { } const box = h(`<div><h3 style="margin:0 0 6px">Hata günlüğü</h3><p class="sub">${log.length ? log.length + ' kayıt' : 'Kayıt yok. Her şey yolunda görünüyor.'}</p>${log.length ? `<pre class="codeblock" style="max-height:40vh;overflow:auto">${esc(log.join('\n'))}</pre><button class="btn block" type="button">Kopyala</button>` : ''}</div>`); sheet(box); const b = $('.btn', box); b && b.addEventListener('click', () => copyText('CodLab ' + navigator.userAgent + '\n' + log.join('\n'))); });
+      act(IC.logout, 'Çıkış yap', 'Karşılama ekranına dön. Tekrar giriş yaptığında ilerlemen hesabından yüklenir.', logout);
+      act(IC.trash, 'Hesabımı sil', 'Hesabın ve tüm verilerin sunucudan ve bu cihazdan kalıcı olarak silinir.', () => window.CLOUD ? CLOUD.deleteAccount() : deleteAccount(), 'danger');
+    }
+    return w;
+  }
   function viewMe(v) {
     const lessons = Object.keys(S.done).filter(k => !S.done[k].skipped).length;
     const tr = curTrack(); const tl = trackLessons(tr.id);
@@ -2401,9 +2505,11 @@
       <div class="sec-title">${esc(tr.name)} · seviyeler</div><div class="card units">${tr.units.map((u, i) => { const n = u.lessons.filter(l => S.done[l.id]).length; const c = u.color || tr.color; return `<div class="u-row"><span class="u-dot" style="background:${c}">${i + 1}</span><div style="flex:1"><div class="u-t">${esc(LT(u.title))}<span>${n}/${u.lessons.length}</span></div><div class="q-bar"><i style="width:${n / u.lessons.length * 100}%;background:${c}"></i></div></div></div>`; }).join('')}</div>
       <div class="sec-title">Sertifikalar</div><div class="card certs"></div>
       <div class="sec-title">Başarımlar <span class="mute" style="font:600 13px var(--mono)">${B.filter(b => b[2]).length}/${B.length}</span></div><div class="card ach-sum"></div>
-      <div class="sec-title">Ayarlar</div><div class="card settings"></div>
-      <div class="sec-title">Hesap ve veriler</div><div class="card data"></div>
-      <div class="sec-title">Hakkında</div><div class="card"><p style="margin:0 0 8px"><b>QuaTro CodLab</b> · <span>sürüm</span> <span class="notr">${esc(window.APP_VERSION || '')}</span> · QuaTro Studio</p><p class="sub" style="margin:0 0 8px">${esc(I18('Geliştiriciler'))}: <b class="notr">${esc(CREDITS)}</b></p><p class="sub" style="margin:0">Dersler ve kod çalıştırma cihazında çalışır. Hesabın; ilerleme yedeği, lig ve arkadaşlar içindir. Veritabanlarındaki kişiler ve kurumlar hayalidir.</p><p style="margin:10px 0 0;display:flex;gap:14px;flex-wrap:wrap"><a href="kosullar.html" class="link" style="min-height:0;padding:0">Kullanım koşulları</a><a href="gizlilik.html" class="link" style="min-height:0;padding:0">Gizlilik politikası</a><a href="lisanslar.html" class="link" style="min-height:0;padding:0">Açık kaynak lisansları</a></p><p class="sub" style="margin:10px 0 0;font-size:12px">SQL, Python, JavaScript, C# ve diğer adlar sahiplerinin markalarıdır; QuaTro CodLab bu kuruluşlarla bağlantılı değildir.</p></div></div>`);
+      <div class="sec-title">Ayarlar ve yardım</div><div class="card me-links">
+        <button class="list-btn act" type="button" data-p="set"><span class="ai">${IC.gear || IC.sparkle}</span><span style="flex:1">${esc(I18('Ayarlar'))}<small style="font-family:var(--sans)">${esc(I18('Ses, müzik, tema, dil, hatırlatma, hesap ve veriler'))}</small></span></button>
+        <button class="list-btn act" type="button" data-p="help"><span class="ai">${IC.info || IC.sparkle}</span><span style="flex:1">${esc(I18('Yardım'))}<small style="font-family:var(--sans)">${esc(I18('Uygulama nasıl kullanılır'))}</small></span></button>
+        <button class="list-btn act" type="button" data-p="faq"><span class="ai">${IC.chat || IC.sparkle}</span><span style="flex:1">${esc(I18('Sıkça sorulan sorular'))}<small style="font-family:var(--sans)">${esc(I18('Hesap, ilerleme, ödüller, gizlilik'))}</small></span></button>
+      </div></div>`);
     v.appendChild(w);
     UI.avatarLive($('.pav3', w), P.avatar, 120, { wave: true, label: avDesc(P.avatar) });
     $('.pav-ed', w).addEventListener('click', () => editProfile(true));
@@ -2420,61 +2526,7 @@
     { const got = B.filter(b => b[2]).sort((x, y) => String(S.bdg[y[0]] || '').localeCompare(String(S.bdg[x[0]] || ''))).slice(0, 6); const box = $('.ach-sum', w);
       box.innerHTML = `<div class="ach-mini">${got.length ? got.map(b => `<span class="ach-ic t${b[4].tier} on" title="${esc(I18(b[0]))}">${b[3]}</span>`).join('') : `<p class="sub" style="margin:0">${esc(I18('İlk dersini bitir; ilk rozetin burada görünür.'))}</p>`}</div><div class="ach-btns"><button class="btn small" type="button">${IC.trophy} ${esc(I18('Rozetler'))}</button><button class="btn small ghost" type="button">${IC.crown} ${esc(I18('Ödüller'))}</button></div>`;
       const bb = $$('button', box); bb[0].addEventListener('click', () => achPage(0)); bb[1].addEventListener('click', () => achPage(1)); }
-    // Ayarlar
-    const st = $('.settings', w); const set = P.set;
-    const tog = (label, key, desc) => { const r = h(`<div class="toggle"><span>${label}${desc ? `<small>${desc}</small>` : ''}</span><button class="sw-t ${set[key] ? 'on' : ''}" type="button" role="switch" aria-checked="${!!set[key]}" aria-label="${esc(label)}"><i></i></button></div>`); $('button', r).addEventListener('click', () => { set[key] = !set[key]; saveAcc(); applySettings(); go('me'); }); st.appendChild(r); };
-    const seg = (label, key, vals) => { const r = h(`<div class="toggle"><span class="notr">${label}</span><span class="segm">${vals.map(([v, t]) => `<button class="${set[key] === v ? 'on' : ''}" data-v="${v}" type="button">${t}</button>`).join('')}</span></div>`); $$('button', r).forEach(b => b.addEventListener('click', () => { set[key] = isNaN(+b.dataset.v) ? b.dataset.v : +b.dataset.v; saveAcc(); applySettings(); if (key === 'lang' && window.CLOUD) CLOUD.pushProfile().catch(() => { }); go('me'); })); st.appendChild(r); };
-    tog('Ses efektleri', 'sound'); tog('Titreşim', 'haptics'); tog('Hareketi azalt', 'rm', 'Animasyonları, 3B maskotu ve konfetiyi sadeleştirir.');
-    const myl = h(`<div class="toggle"><span>Öğrendiğim diller<small class="notr">${myTracks().map(id => esc(TRACK(id).name)).join(' · ')}</small></span><button class="btn small ghost" type="button">Düzenle</button></div>`);
-    $("button", myl).addEventListener("click", tracksSheet); st.appendChild(myl);
-    seg('Dil / Language / Sprache', 'lang', LANGS);
-    seg(I18('Tema'), 'theme', [['dark', I18('Koyu')], ['light', I18('Aydınlık')], ['system', I18('Sistem')]]);
-    { const sk = SKINS.find(x => x[0] === (set.skin || 'none')) || SKINS[0]; const r = h(`<div class="toggle"><span>${esc(I18('Uygulama teması'))}<small>${esc(I18(sk[1]))} · ${esc(I18('başarımlarla yeni temalar açılır'))}</small></span><button class="btn small ghost" type="button">${esc(I18('Değiştir'))}</button></div>`); $('button', r).addEventListener('click', () => achPage(1)); st.appendChild(r); }
-    seg(I18('Yazı boyutu'), 'font', [[100, I18('Normal')], [112, I18('Büyük')], [125, I18('Çok büyük')]]);
-    seg(I18('Günlük hedef'), 'goal', DAILY.map(d => [d[0], d[0] + ' XP']));
-    const ac = h(`<div class="toggle"${set.skin && set.skin !== 'none' ? ' hidden' : ''}><span>Vurgu rengi</span><span class="accents">${ACCENTS.map(([c, , n], i) => `<button class="${set.accent === i ? 'on' : ''}" style="background:${c}" data-i="${i}" aria-label="${n}" type="button"></button>`).join('')}</span></div>`);
-    $$('button', ac).forEach(b => b.addEventListener('click', () => { set.accent = +b.dataset.i; saveAcc(); applySettings(); go('me'); })); st.appendChild(ac);
-    const rem = h(`<div class="toggle" style="border:0"><span>Hatırlatma saati<small>Uygulamayı açtığında hedefin eksikse hatırlatır.</small></span><input type="time" class="time" value="${esc(set.remind)}" aria-label="Hatırlatma saati"></div>`);
-    $('input', rem).addEventListener('change', (e) => { set.remind = e.target.value; saveAcc(); toast('Hatırlatma saati kaydedildi.'); if (set.push && window.CLOUD) CLOUD.enablePush(set.remind).catch(() => { }); }); st.appendChild(rem);
-    // Bildirimle hatırlatma (yalnızca hesapla; izin cihazdan istenir)
-    if (!isGuest() && window.CLOUD && CLOUD.pushSupported()) {
-      const pr = h(`<div class="toggle"><span>Bildirimle hatırlat<small>Hatırlatma saatinde, o gün ders yapmadıysan günde en fazla bir bildirim.</small></span><button class="sw-t ${set.push ? 'on' : ''}" type="button" role="switch" aria-checked="${!!set.push}" aria-label="Bildirimle hatırlat"><i></i></button></div>`);
-      const pb = $('button', pr);
-      pb.addEventListener('click', async () => {
-        if (pb.disabled) return; const on = !set.push;
-        const apply = async () => {
-          pb.disabled = true;
-          try { if (on) await CLOUD.enablePush(set.remind); else await CLOUD.disablePush(); set.push = on; saveAcc(); pb.classList.toggle('on', on); pb.setAttribute('aria-checked', on); toast(on ? 'Bildirim açıldı.' : 'Bildirim kapatıldı.'); }
-          catch (e) { toast(CLOUD.errText(e)); } finally { pb.disabled = false; }
-        };
-        if (!on) return apply();
-        // KVKK: bildirim açık rızaya dayanır; aydınlatma metninden ayrı bir açık rıza beyanı alınır (Kurul 2026/347)
-        confirmSheet(I18('Açık rıza: günlük hatırlatma'), I18('Seçtiğim saatte günlük hatırlatma gönderilebilmesi için bildirim abonelik bilgilerimin, hatırlatma saatimin, saat dilimi farkımın, uygulama dilimin ve son bildirim tarihimin işlenmesine ve bildirimin cihazıma ulaştırılması için tarayıcımın ya da işletim sistemimin bildirim hizmetine yurt dışına aktarılmasına açık rıza veriyorum. Rızamı istediğim an bu seçeneği kapatarak geri alabilirim.'), I18('Onaylıyorum, aç'), false, apply);
-      });
-      st.appendChild(pr);
-    }
-    if (!isGuest()) {
-      const pv = h(`<div class="toggle"><span>Profilim aramada görünsün<small>Kapalıysa kişi aramasında çıkmazsın ve profilin yalnızca seni takip edenlere açık olur.</small></span><button class="sw-t ${set.publicProfile !== false ? 'on' : ''}" type="button" role="switch" aria-checked="${set.publicProfile !== false}" aria-label="Profilim aramada görünsün"><i></i></button></div>`);
-      $('button', pv).addEventListener('click', (e) => { const on = set.publicProfile === false; set.publicProfile = on; saveAcc(); e.currentTarget.classList.toggle('on', on); e.currentTarget.setAttribute('aria-checked', on); if (window.CLOUD && CLOUD.user) CLOUD.pushProfile().catch(() => { }); });
-      st.appendChild(pv);
-    }
-    const vac = h(`<div class="toggle" style="border:0"><span>Seri tatili<small>${vacText()}</small></span><button class="btn small ghost" type="button">${S.vac && S.vac.to >= dayNum() ? 'Bitir' : 'Başlat'}</button></div>`);
-    $('button', vac).addEventListener('click', () => vacSheet()); st.appendChild(vac);
-    // Veri
-    const dt = $('.data', w);
-    const act = (ic, t, d, fn, cls) => { const b = h(`<button class="list-btn act ${cls || ''}" type="button"><span class="ai">${ic}</span><span style="flex:1">${t}<small style="font-family:var(--sans)">${d}</small></span></button>`); b.addEventListener('click', fn); dt.appendChild(b); };
-    if (isGuest()) {
-      act(IC.sparkle, 'Ücretsiz hesap oluştur', 'Tüm dersler, projeler, lablar ve lig açılır; ilerlemen yeni hesabına taşınır.', () => requireAccount());
-    act(IC.reset, 'İlerlemeyi sıfırla', 'XP, seri, dersler, lablar ve projeler silinir; hesap kalır.', () => confirmSheet('İlerleme silinsin mi?', 'XP, seri, dersler, çipler, lab ve proje puanların silinir. Geri alınamaz.', 'Sıfırla', true, () => { const t0 = S.track; S = defProg(); S.track = t0; save(); renderTop(); go('me'); toast('İlerleme sıfırlandı.'); }));
-    act(IC.bug, 'Hata günlüğü', 'Bir sorun yaşarsan bu kaydı kopyalayıp bize iletebilirsin.', () => { let log = []; try { log = JSON.parse(localStorage.getItem('sqllab_errlog') || '[]'); } catch (e) { } const box = h(`<div><h3 style="margin:0 0 6px">Hata günlüğü</h3><p class="sub">${log.length ? log.length + ' kayıt' : 'Kayıt yok. Her şey yolunda görünüyor.'}</p>${log.length ? `<pre class="codeblock" style="max-height:40vh;overflow:auto">${esc(log.join('\n'))}</pre><button class="btn block" type="button">Kopyala</button>` : ''}</div>`); sheet(box); const b = $('.btn', box); b && b.addEventListener('click', () => copyText('CodLab ' + navigator.userAgent + '\n' + log.join('\n'))); });
-      act(IC.logout, 'Misafir modundan çık', 'Karşılama ekranına dön. Misafir ilerlemen bu cihazda kalır.', logout);
-    } else {
-      act(IC.cloud, 'Hesabım', `${esc((P.cloud && P.cloud.email) || '')} · senkron, çıkış ve hesap silme`, () => window.CLOUD && CLOUD.accountSheet());
-    act(IC.reset, 'İlerlemeyi sıfırla', 'XP, seri, dersler, lablar ve projeler silinir; hesap kalır.', () => confirmSheet('İlerleme silinsin mi?', 'XP, seri, dersler, çipler, lab ve proje puanların silinir. Geri alınamaz.', 'Sıfırla', true, () => { const t0 = S.track; S = defProg(); S.track = t0; save(); renderTop(); go('me'); toast('İlerleme sıfırlandı.'); }));
-    act(IC.bug, 'Hata günlüğü', 'Bir sorun yaşarsan bu kaydı kopyalayıp bize iletebilirsin.', () => { let log = []; try { log = JSON.parse(localStorage.getItem('sqllab_errlog') || '[]'); } catch (e) { } const box = h(`<div><h3 style="margin:0 0 6px">Hata günlüğü</h3><p class="sub">${log.length ? log.length + ' kayıt' : 'Kayıt yok. Her şey yolunda görünüyor.'}</p>${log.length ? `<pre class="codeblock" style="max-height:40vh;overflow:auto">${esc(log.join('\n'))}</pre><button class="btn block" type="button">Kopyala</button>` : ''}</div>`); sheet(box); const b = $('.btn', box); b && b.addEventListener('click', () => copyText('CodLab ' + navigator.userAgent + '\n' + log.join('\n'))); });
-      act(IC.logout, 'Çıkış yap', 'Karşılama ekranına dön. Tekrar giriş yaptığında ilerlemen hesabından yüklenir.', logout);
-      act(IC.trash, 'Hesabımı sil', 'Hesabın ve tüm verilerin sunucudan ve bu cihazdan kalıcı olarak silinir.', () => window.CLOUD ? CLOUD.deleteAccount() : deleteAccount(), 'danger');
-    }
+    $$('.me-links button', w).forEach(bt => bt.addEventListener('click', () => { sndTap(); const k = bt.dataset.p; if (k === 'set') settingsPage(); else if (k === 'help') helpPage(); else faqPage(); }));
   }
   function editProfile(avatarOnly) {
     const D = JSON.parse(JSON.stringify(P));
