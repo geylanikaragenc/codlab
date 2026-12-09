@@ -14,6 +14,7 @@
     py_with: { tr: (v) => ` (girdi: ${v})`, en: (v) => ` (input: ${v})`, de: (v) => ` (Eingabe: ${v})` },
     py_timeout: { tr: 'Program çok uzun sürdü ve durduruldu. Sonsuz bir döngü olabilir mi?', en: 'The program took too long and was stopped. Could there be an infinite loop?', de: 'Das Programm lief zu lange und wurde gestoppt. Gibt es eine Endlosschleife?' },
     py_noinput: { tr: 'Program beklenenden fazla girdi istedi.', en: 'The program asked for more input than expected.', de: 'Das Programm wollte mehr Eingaben als erwartet.' },
+    too_many_inputs: { tr: 'Program çok fazla girdi istedi ve durduruldu.', en: 'The program asked for too many inputs and was stopped.', de: 'Das Programm wollte zu viele Eingaben und wurde gestoppt.' },
     py_unavailable: { tr: 'Kod motoru yüklenemedi. Uygulamayı yeniden aç.', en: 'The code engine could not load. Reopen the app.', de: 'Die Code-Engine konnte nicht geladen werden. Öffne die App neu.' }
   };
   const msg = (k, ...a) => { const v = pick(M[k]); return typeof v === 'function' ? v(...a) : v; };
@@ -95,13 +96,13 @@
     return W;
   }
   CODE.warmPy = () => { const w = worker(); if (w) w.postMessage({ id: 'warm', op: 'warm' }); };
-  CODE.runPy = function (code, inputs) {
+  CODE.runPy = function (code, inputs, opt) {
     return new Promise((res) => {
       const w = worker(); if (!w) return res({ ok: false, error: msg('py_unavailable'), out: '', console: '' });
       const id = 'p' + (++seq);
       const t = setTimeout(() => { pending.delete(id); try { W.terminate(); } catch (e) { } W = null; res({ ok: false, timeout: true, error: msg('py_timeout'), out: '', console: '' }); }, 8000);
       pending.set(id, { res, t });
-      w.postMessage({ id, op: 'run', code: String(code), inputs: inputs || [] });
+      w.postMessage(Object.assign({ id, op: 'run', code: String(code), inputs: inputs || [] }, opt || {}));
     });
   };
   // Python hata mesajlarını anlaşılır hâle getir
@@ -126,22 +127,35 @@
     W2.onerror = () => { pending2.forEach(p => { clearTimeout(p.t); p.res({ ok: false, error: msg('py_unavailable'), out: '', console: '' }); }); pending2.clear(); try { W2.terminate(); } catch (x) { } W2 = null; };
     return W2;
   }
-  function runW2(lang, code, inputs) {
+  function runW2(lang, code, inputs, opt) {
     return new Promise((res) => {
       const w = worker2(); if (!w) return res({ ok: false, error: msg('py_unavailable'), out: '', console: '' });
       const id = 'j' + (++seq);
       const t = setTimeout(() => { pending2.delete(id); try { W2.terminate(); } catch (e) { } W2 = null; res({ ok: false, timeout: true, error: msg('py_timeout'), out: '', console: '' }); }, 5000);
       pending2.set(id, { res, t });
-      w.postMessage({ id, op: 'run', lang, code: String(code), inputs: inputs || [] });
+      w.postMessage(Object.assign({ id, op: 'run', lang, code: String(code), inputs: inputs || [] }, opt || {}));
     });
   }
   CODE.CONSOLE = new Set(['python', 'js', 'cs']);
-  CODE.run = (lang, code, inputs) => lang === 'python' ? CODE.runPy(code, inputs) : runW2(lang, code, inputs);
+  CODE.run = (lang, code, inputs, opt) => lang === 'python' ? CODE.runPy(code, inputs, opt) : runW2(lang, code, inputs, opt);
+  /* Etkileşimli çalıştırma: program girdi isteyince ask(istem, önceki sonuç) çağrılır; değer gelince program aynı
+     rastgelelik tohumuyla baştan, girilen değerlerle çalıştırılır (sonuç aynı olur). ask null dönerse durdurulur. */
+  CODE.live = async function (lang, code, ask) {
+    const inputs = [], seed = (Math.random() * 2147483647) | 0;
+    for (; ;) {
+      const r = await CODE.run(lang, code, inputs, { interactive: true, seed });
+      if (!r.needInput || !r.ok) { r.inputs = inputs; return r; }
+      if (inputs.length >= 60) return Object.assign(r, { ok: false, needInput: false, error: msg('too_many_inputs'), inputs });
+      const v = await ask(r.prompt || '', r, inputs.length);
+      if (v === null || v === undefined) return Object.assign(r, { stopped: true, needInput: false, inputs });
+      inputs.push(String(v));
+    }
+  };
   CODE.warm = (lang) => { if (lang === 'python') CODE.warmPy(); else { const w = worker2(); if (w) w.postMessage({ id: 'warm', op: 'warm' }); } };
   const JSE = {
-    tr: [[/missing \) after argument list/, () => 'Bir fonksiyon çağrısında kapanış parantezi “)” eksik.'], [/Unexpected end of input/, () => 'Kod beklenmedik yerde bitti: bir “}” ya da “)” kapanmamış.'], [/Invalid or unexpected token|unterminated string/i, () => 'Kapanmamış bir tırnak ya da geçersiz bir karakter var. Metinleri aynı tırnakla açıp kapat.'], [/is not iterable/, () => 'for…of ile yalnızca dizi, metin gibi dolaşılabilen değerler üzerinde dönebilirsin.'], [/ReferenceError: (\S+) is not defined/, (m, n) => `“${n}” diye bir değişken ya da fonksiyon yok. Yazımı (büyük-küçük harf dahil) kontrol et.`], [/SyntaxError/, () => 'Yazım hatası: bir parantez, süslü parantez, tırnak ya da virgül eksik olabilir.'], [/TypeError: (.+) is not a function/, (m, n) => `${n} bir fonksiyon değil. Adını ve parantezleri kontrol et.`], [/TypeError: Cannot read propert/, () => 'Tanımsız (undefined) ya da null bir değerin özelliğine erişmeye çalıştın.'], [/TypeError: Assignment to constant/, () => 'const ile tanımlanan değişkene yeni değer atanamaz; let kullan.'], [/RangeError/, () => 'Sonsuz döngü ya da çok derin özyineleme olabilir.']],
-    en: [[/missing \) after argument list/, () => 'A function call is missing its closing parenthesis “)”.'], [/Unexpected end of input/, () => 'The code ended too early: a “}” or “)” is not closed.'], [/Invalid or unexpected token|unterminated string/i, () => 'There is an unclosed quote or an invalid character. Open and close text with the same quote.'], [/is not iterable/, () => 'for…of only works on iterable values such as arrays and strings.'], [/ReferenceError: (\S+) is not defined/, (m, n) => `There is no variable or function called “${n}”. Check the spelling (including upper/lower case).`], [/SyntaxError/, () => 'Syntax error: a bracket, brace, quote or comma may be missing.'], [/TypeError: (.+) is not a function/, (m, n) => `${n} is not a function. Check its name and the brackets.`], [/TypeError: Cannot read propert/, () => 'You tried to read a property of undefined or null.'], [/TypeError: Assignment to constant/, () => 'A const variable can’t be reassigned; use let.'], [/RangeError/, () => 'Maybe an endless loop or too deep recursion.']],
-    de: [[/missing \) after argument list/, () => 'Bei einem Funktionsaufruf fehlt die schließende Klammer „)“.'], [/Unexpected end of input/, () => 'Der Code endet zu früh: Eine „}“ oder „)“ ist nicht geschlossen.'], [/Invalid or unexpected token|unterminated string/i, () => 'Ein Anführungszeichen ist nicht geschlossen oder ein Zeichen ist ungültig. Öffne und schließe Text mit demselben Zeichen.'], [/is not iterable/, () => 'for…of funktioniert nur mit durchlaufbaren Werten wie Arrays und Strings.'], [/ReferenceError: (\S+) is not defined/, (m, n) => `Es gibt keine Variable oder Funktion „${n}“. Prüfe die Schreibweise (auch Groß-/Kleinschreibung).`], [/SyntaxError/, () => 'Syntaxfehler: Es fehlt vielleicht eine Klammer, ein Anführungszeichen oder ein Komma.'], [/TypeError: (.+) is not a function/, (m, n) => `${n} ist keine Funktion. Prüfe Namen und Klammern.`], [/TypeError: Cannot read propert/, () => 'Du wolltest eine Eigenschaft von undefined oder null lesen.'], [/TypeError: Assignment to constant/, () => 'Einer const-Variable kann man nichts neu zuweisen; nimm let.'], [/RangeError/, () => 'Vielleicht eine Endlosschleife oder zu tiefe Rekursion.']]
+    tr: [[/(fetch|XMLHttpRequest|WebSocket|importScripts) is not (a function|a constructor|defined)/, () => 'Konsolda ağ erişimi yok; kodun güvenlik için yalıtılmış çalışır.'], [/document|window/, () => 'Konsolda web sayfası (document/window) yok. Çıktı için console.log, girdi için prompt kullan.'], [/missing \) after argument list/, () => 'Bir fonksiyon çağrısında kapanış parantezi “)” eksik.'], [/Unexpected end of input/, () => 'Kod beklenmedik yerde bitti: bir “}” ya da “)” kapanmamış.'], [/Invalid or unexpected token|unterminated string/i, () => 'Kapanmamış bir tırnak ya da geçersiz bir karakter var. Metinleri aynı tırnakla açıp kapat.'], [/is not iterable/, () => 'for…of ile yalnızca dizi, metin gibi dolaşılabilen değerler üzerinde dönebilirsin.'], [/ReferenceError: (\S+) is not defined/, (m, n) => `“${n}” diye bir değişken ya da fonksiyon yok. Yazımı (büyük-küçük harf dahil) kontrol et.`], [/SyntaxError/, () => 'Yazım hatası: bir parantez, süslü parantez, tırnak ya da virgül eksik olabilir.'], [/TypeError: (.+) is not a function/, (m, n) => `${n} bir fonksiyon değil. Adını ve parantezleri kontrol et.`], [/TypeError: Cannot read propert/, () => 'Tanımsız (undefined) ya da null bir değerin özelliğine erişmeye çalıştın.'], [/TypeError: Assignment to constant/, () => 'const ile tanımlanan değişkene yeni değer atanamaz; let kullan.'], [/RangeError/, () => 'Sonsuz döngü ya da çok derin özyineleme olabilir.']],
+    en: [[/(fetch|XMLHttpRequest|WebSocket|importScripts) is not (a function|a constructor|defined)/, () => 'The console has no network access; your code runs isolated for safety.'], [/document|window/, () => 'The console has no web page (document/window). Use console.log for output and prompt for input.'], [/missing \) after argument list/, () => 'A function call is missing its closing parenthesis “)”.'], [/Unexpected end of input/, () => 'The code ended too early: a “}” or “)” is not closed.'], [/Invalid or unexpected token|unterminated string/i, () => 'There is an unclosed quote or an invalid character. Open and close text with the same quote.'], [/is not iterable/, () => 'for…of only works on iterable values such as arrays and strings.'], [/ReferenceError: (\S+) is not defined/, (m, n) => `There is no variable or function called “${n}”. Check the spelling (including upper/lower case).`], [/SyntaxError/, () => 'Syntax error: a bracket, brace, quote or comma may be missing.'], [/TypeError: (.+) is not a function/, (m, n) => `${n} is not a function. Check its name and the brackets.`], [/TypeError: Cannot read propert/, () => 'You tried to read a property of undefined or null.'], [/TypeError: Assignment to constant/, () => 'A const variable can’t be reassigned; use let.'], [/RangeError/, () => 'Maybe an endless loop or too deep recursion.']],
+    de: [[/(fetch|XMLHttpRequest|WebSocket|importScripts) is not (a function|a constructor|defined)/, () => 'Die Konsole hat keinen Netzwerkzugriff; dein Code läuft sicher isoliert.'], [/document|window/, () => 'In der Konsole gibt es keine Webseite (document/window). Nutze console.log für Ausgaben und prompt für Eingaben.'], [/missing \) after argument list/, () => 'Bei einem Funktionsaufruf fehlt die schließende Klammer „)“.'], [/Unexpected end of input/, () => 'Der Code endet zu früh: Eine „}“ oder „)“ ist nicht geschlossen.'], [/Invalid or unexpected token|unterminated string/i, () => 'Ein Anführungszeichen ist nicht geschlossen oder ein Zeichen ist ungültig. Öffne und schließe Text mit demselben Zeichen.'], [/is not iterable/, () => 'for…of funktioniert nur mit durchlaufbaren Werten wie Arrays und Strings.'], [/ReferenceError: (\S+) is not defined/, (m, n) => `Es gibt keine Variable oder Funktion „${n}“. Prüfe die Schreibweise (auch Groß-/Kleinschreibung).`], [/SyntaxError/, () => 'Syntaxfehler: Es fehlt vielleicht eine Klammer, ein Anführungszeichen oder ein Komma.'], [/TypeError: (.+) is not a function/, (m, n) => `${n} ist keine Funktion. Prüfe Namen und Klammern.`], [/TypeError: Cannot read propert/, () => 'Du wolltest eine Eigenschaft von undefined oder null lesen.'], [/TypeError: Assignment to constant/, () => 'Einer const-Variable kann man nichts neu zuweisen; nimm let.'], [/RangeError/, () => 'Vielleicht eine Endlosschleife oder zu tiefe Rekursion.']]
   };
   const CSE = {
     tr: [[/InvalidCast/, () => 'Bir değer bu türe dönüştürülemedi. Dönüşümü Convert ya da Parse ile yap.'], [/OverflowException/, () => 'Sayı bu türe sığmayacak kadar büyük. Daha büyük bir tür (long, double) dene.'], [/FormatException/, () => 'Metin sayıya çevrilemedi (int.Parse). Girdiyi kontrol et ya da try/catch kullan.'], [/DivideByZeroException/, () => 'Tamsayıyı sıfıra bölemezsin.'], [/IndexOutOfRange|ArgumentOutOfRange/, () => 'Dizinin ya da listenin olmayan bir konumuna eriştin. Konumlar 0’dan başlar.'], [/KeyNotFoundException/, () => 'Sözlükte (Dictionary) bu anahtar yok. Önce ContainsKey ile kontrol et.'], [/NullReference/, () => 'null bir değeri kullanmaya çalıştın.'], [/CompileError: (\S+) is not defined/, (m, n) => `“${n}” tanımlı değil. Yazımı ve büyük-küçük harfi kontrol et (C# büyük-küçük harfe duyarlıdır).`], [/CompileError/, () => 'Derleme hatası: noktalı virgül (;), parantez ya da süslü parantez eksik olabilir.']],
@@ -151,8 +165,9 @@
   CODE.errText = function (lang, e) {
     if (lang === 'python') return CODE.pyError(e);
     const s = String(e || ''); const tbl = (lang === 'cs' ? CSE : JSE); const line = lang === 'js' ? null : null;
-    for (const [re, f] of tbl[L()] || tbl.tr) { const m = s.match(re); if (m) return f(...m) + ' <small class="mute">(' + G.UI.esc(s.slice(0, 120)) + ')</small>'; }
-    return G.UI.esc(s);
+    const raw = lang === 'cs' ? s.replace(/__wl\b/g, 'Console.WriteLine').replace(/__w\b/g, 'Console.Write').replace(/__rl\b/g, 'Console.ReadLine').replace(/__parseInt\b/g, 'int.Parse').replace(/__parseDbl\b/g, 'double.Parse').replace(/__\w+/g, '').replace(/^CompileError: /, '') : s;
+    for (const [re, f] of tbl[L()] || tbl.tr) { const m = s.match(re); if (m) return f(...m) + ' <small class="mute">(' + G.UI.esc(raw.slice(0, 120)) + ')</small>'; }
+    return G.UI.esc(raw);
   };
   CODE.checkRun = async function (lang, code, ex) {
     if (!String(code).trim()) return { ok: false, msg: msg('empty') };

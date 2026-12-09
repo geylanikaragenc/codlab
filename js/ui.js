@@ -136,60 +136,46 @@
   };
   U.MASCOT_NAME = 'Quatro';
 
-  /* Avatar oluşturucu (v2): her öğenin kendi bölgesi var, katmanlar çakışmaz.
-     Baş: merkez (50,47), saç çizgisi y≤35, kaşlar y≈39, gözler y=47, ağız y=57, boyun 62–76, omuzlar 74+ */
-  U.AV = {
-    bg: ['#7c5cff', '#22d3ee', '#ff7a45', '#ffd43b', '#4d8dff', '#f472b6', '#34d399', '#1f2433'],
-    skin: ['#ffe0c7', '#f3c29b', '#d9a066', '#a8693f', '#6b4226'],
-    hair: ['none', 'short', 'side', 'long', 'bun', 'curly', 'buzz', 'hood'],
-    hairC: ['#1b1b24', '#5a3a22', '#c9893d', '#e8e2d0', '#d0442e', '#7c5cff'],
-    acc: ['none', 'glasses', 'round', 'shades', 'headset', 'cap', 'mask'],
-    face: ['smile', 'grin', 'calm', 'wink'],
-    outfit: ['tshirt', 'hoodie', 'suit', 'coat', 'cardigan', 'uniform'],
-    beard: ['none', 'stubble', 'full'],
-    outfitN: { tshirt: 'Tişört', hoodie: 'Kapüşonlu', suit: 'Takım elbise', coat: 'Önlük', cardigan: 'Hırka', uniform: 'Üniforma' },
-    beardN: { none: 'Yok', stubble: 'Kirli sakal', full: 'Sakal' },
-    hairN: { none: 'Yok', short: 'Kısa', side: 'Yana taralı', long: 'Uzun', bun: 'Topuz', curly: 'Kıvırcık', buzz: 'Çok kısa', hood: 'Kapüşon' },
-    accN: { none: 'Yok', glasses: 'Gözlük', round: 'Yuvarlak gözlük', shades: 'Güneş gözlüğü', headset: 'Kulaklık', cap: 'Şapka', mask: 'Maske' },
-    faceN: { smile: 'Gülümseme', grin: 'Kahkaha', calm: 'Sakin', wink: 'Göz kırpma' }
-  };
-  /* v3: 3B "oyuncak" avatar. Seçenek kataloğu src/avatar3d.src.js içindeki OPTS ile birebir aynı tutulur. */
+  /* v4: 3B "robot yoldaş" avatar. Seçenek kataloğu src/avatar3d.src.js içindeki OPTS ile birebir aynı tutulur. */
+  const PAL = ['#7c5cff', '#22d3ee', '#ff7a45', '#ffd43b', '#34d399', '#f472b6', '#4d8dff', '#eef0f6', '#3a4150', '#e5484d', '#f5b301', '#8b5a2b'];
+  const PALN = { 0: 'Mor', 1: 'Turkuaz', 2: 'Turuncu', 3: 'Sarı', 4: 'Yeşil', 5: 'Pembe', 6: 'Mavi', 7: 'Beyaz', 8: 'Grafit', 9: 'Kırmızı', 10: 'Altın', 11: 'Bronz' };
   U.AV3 = {
     bg: ['#7c5cff', '#22d3ee', '#ff7a45', '#ffd43b', '#4d8dff', '#f472b6', '#34d399', '#1f2433'],
-    skin: ['#ffe3cc', '#f5c7a1', '#dea877', '#b07548', '#7a4a2b'],
-    hair: ['none', 'short', 'side', 'long', 'bun', 'curly', 'buzz', 'spiky', 'ponytail', 'mohawk'],
-    hairC: ['#1f1b24', '#5a3a22', '#c9893d', '#ece4cf', '#d0442e', '#7c5cff', '#2b6cff', '#ff7ab6'],
-    eyeC: ['#3b2a1e', '#2d6cdf', '#2fa36b', '#8a5a2b', '#6a6f7d', '#8b5cf6'],
-    eyes: ['round', 'happy', 'sleepy', 'big'],
-    brows: ['soft', 'bold', 'raised', 'focused'],
-    face: ['smile', 'grin', 'calm', 'wink', 'oh'],
-    beard: ['none', 'stubble', 'full'],
-    outfit: ['tshirt', 'hoodie', 'sweater', 'suit', 'coat', 'cardigan', 'uniform', 'xmas', 'astro', 'hacker'],
-    outfitC: ['#7c5cff', '#22d3ee', '#ff7a45', '#ffd43b', '#34d399', '#f472b6', '#2a3042', '#eef0f6'],
-    acc: ['none', 'glasses', 'round', 'shades', 'headset', 'mask', 'scarf', 'vr'],
-    hat: ['none', 'cap', 'beanie', 'hood', 'crown', 'santa', 'party', 'grad', 'wizard'],
+    body: ['capsule', 'box', 'round', 'tank', 'slim'],
+    head: ['screen', 'dome', 'cube', 'tv', 'visor'],
+    face: ['smile', 'grin', 'cool', 'wink', 'heart', 'star', 'sleepy', 'pixel', 'wow'],
+    faceC: ['#5ef2ff', '#7dffa1', '#ffd43b', '#ff7ab6', '#ffffff', '#ff8a4c'],
+    ant: ['none', 'bulb', 'twin', 'spring', 'dish', 'horns', 'propeller'],
+    arms: ['hand', 'claw', 'tool', 'none'],
+    move: ['legs', 'wheels', 'treads', 'hover', 'spring'],
+    c1: PAL, c2: PAL,
+    deco: ['none', 'bolt', 'heart', 'star', 'gear', 'code', 'leaf'],
+    hat: ['none', 'cap', 'beanie', 'crown', 'party', 'santa', 'grad', 'wizard', 'halo'],
+    extra: ['none', 'scarf', 'bowtie', 'headset', 'backpack', 'cape', 'jetpack'],
     N: {
-      hair: { none: 'Yok', short: 'Kısa', side: 'Yana taralı', long: 'Uzun', bun: 'Topuz', curly: 'Kıvırcık', buzz: 'Çok kısa', spiky: 'Dikenli', ponytail: 'At kuyruğu', mohawk: 'Mohikan' },
-      eyes: { round: 'Yuvarlak', happy: 'Mutlu', sleepy: 'Uykulu', big: 'İri' },
-      brows: { soft: 'Yumuşak', bold: 'Kalın', raised: 'Kalkık', focused: 'Odaklı' },
-      face: { smile: 'Gülümseme', grin: 'Kahkaha', calm: 'Sakin', wink: 'Göz kırpma', oh: 'Şaşkın' },
-      beard: { none: 'Yok', stubble: 'Kirli sakal', full: 'Sakal' },
-      outfit: { tshirt: 'Tişört', hoodie: 'Kapüşonlu', sweater: 'Kazak', suit: 'Takım', coat: 'Önlük', cardigan: 'Hırka', uniform: 'Üniforma', xmas: 'Noel kazağı', astro: 'Astronot', hacker: 'Hacker' },
-      acc: { none: 'Yok', glasses: 'Gözlük', round: 'Yuvarlak gözlük', shades: 'Güneş gözlüğü', headset: 'Kulaklık', mask: 'Maske', scarf: 'Atkı', vr: 'VR gözlüğü' },
-      hat: { none: 'Yok', cap: 'Şapka', beanie: 'Bere', hood: 'Kapüşon', crown: 'Taç', santa: 'Noel şapkası', party: 'Parti şapkası', grad: 'Mezuniyet kepi', wizard: 'Büyücü şapkası' }
+      body: { capsule: 'Kapsül', box: 'Kutu', round: 'Top', tank: 'Tank', slim: 'İnce' },
+      head: { screen: 'Ekran', dome: 'Kubbe', cube: 'Küp', tv: 'Televizyon', visor: 'Vizör' },
+      face: { smile: 'Gülümseme', grin: 'Kahkaha', cool: 'Havalı', wink: 'Göz kırpma', heart: 'Kalp gözler', star: 'Yıldız gözler', sleepy: 'Uykulu', pixel: 'Piksel', wow: 'Şaşkın' },
+      ant: { none: 'Yok', bulb: 'Ampul', twin: 'Çift anten', spring: 'Yay', dish: 'Uydu çanağı', horns: 'Boynuz', propeller: 'Pervane' },
+      arms: { hand: 'El', claw: 'Kıskaç', tool: 'Anahtar', none: 'Kolsuz' },
+      move: { legs: 'Bacak', wheels: 'Tekerlek', treads: 'Palet', hover: 'Jet', spring: 'Zıp zıp' },
+      deco: { none: 'Yok', bolt: 'Şimşek', heart: 'Kalp', star: 'Yıldız', gear: 'Dişli', code: 'Kod', leaf: 'Yaprak' },
+      hat: { none: 'Yok', cap: 'Şapka', beanie: 'Bere', crown: 'Taç', party: 'Parti şapkası', santa: 'Noel şapkası', grad: 'Mezuniyet kepi', wizard: 'Büyücü şapkası', halo: 'Hale' },
+      extra: { none: 'Yok', scarf: 'Atkı', bowtie: 'Papyon', headset: 'Kulaklık', backpack: 'Sırt çantası', cape: 'Pelerin', jetpack: 'Jetpack' },
+      c1: PALN, c2: PALN
     }
   };
-  U.defaultAvatar = () => ({ v: 3, bg: 0, skin: 1, hair: 'short', hairC: 0, eyeC: 0, eyes: 'round', brows: 'soft', face: 'smile', beard: 'none', outfit: 'tshirt', outfitC: 0, acc: 'none', hat: 'none' });
-  // Eski (v2) kayıtları yeni şemaya taşır; bilinmeyen değerler varsayılana döner
+  const AVK = ['body', 'head', 'face', 'faceC', 'ant', 'arms', 'move', 'c1', 'c2', 'deco', 'hat', 'extra'];
+  U.defaultAvatar = () => ({ v: 4, bg: 0, body: 'capsule', head: 'screen', face: 'smile', faceC: 0, ant: 'bulb', arms: 'hand', move: 'legs', c1: 0, c2: 1, deco: 'none', hat: 'none', extra: 'none' });
+  // v3 (insan) ya da bozuk kayıtları robota taşır: zemin rengi ve kıyafet rengi korunur, bilinmeyen değerler varsayılana döner
   U.avNorm = function (a) {
-    a = Object.assign({}, a || {}); const V = U.AV3;
-    if (a.acc === 'cap') { a.hat = 'cap'; a.acc = 'none'; }
-    if (a.hair === 'hood') { a.hat = 'hood'; a.hair = 'short'; }
-    const o = Object.assign(U.defaultAvatar(), a);
-    Object.keys(U.defaultAvatar()).forEach(k => { if (k === 'v') return; if (typeof U.defaultAvatar()[k] === 'number') o[k] = Math.max(0, Math.min(V[k].length - 1, +o[k] || 0)); else if (!V[k].includes(o[k])) o[k] = U.defaultAvatar()[k]; });
-    o.v = 3; return o;
+    a = Object.assign({}, a || {}); const V = U.AV3, D = U.defaultAvatar();
+    if (a.v !== 4) { const old = a; a = { bg: old.bg, c1: typeof old.outfitC === 'number' ? old.outfitC : 0 }; if (old.hat && V.hat.includes(old.hat)) a.hat = old.hat; }
+    const o = Object.assign(D, a);
+    ['bg'].concat(AVK).forEach(k => { if (typeof D[k] === 'number') o[k] = Math.max(0, Math.min(V[k].length - 1, Math.floor(+o[k]) || 0)); else if (!V[k].includes(o[k])) o[k] = U.defaultAvatar()[k]; });
+    Object.keys(o).forEach(k => { if (k !== 'v' && k !== 'bg' && !AVK.includes(k)) delete o[k]; });
+    o.v = 4; return o;
   };
-  const AVK = ['skin', 'hair', 'hairC', 'eyeC', 'eyes', 'brows', 'face', 'beard', 'outfit', 'outfitC', 'acc', 'hat'];
   const avKey = (a, px) => { const n = U.avNorm(a); return AVK.map(k => n[k]).join('|') + '@' + px; };
   const BUCK = [64, 96, 128, 192, 256, 384, 512];
   const pxFor = (size) => { const want = Math.min(512, Math.ceil(size * Math.min(3, window.devicePixelRatio || 1))); return BUCK.find(b => b >= want) || 512; };
@@ -212,20 +198,20 @@
     if (!A3D.supported()) return;
     document.querySelectorAll('.av3:not(.rdy)').forEach(el => {
       el.classList.add('rdy'); let a; try { a = JSON.parse(decodeURIComponent(el.dataset.av)); } catch (e) { return; }
-      const px = +el.dataset.px || 128, mine = el.dataset.mine === '1';
-      A3D.snapshot(U.avNorm(a), px).then(u => { if (!u) return; lsPut(avKey(a, px), u, mine); const img = new Image(); img.alt = ''; img.decoding = 'async'; img.src = u; el.replaceChildren(img); });
+      const px = +el.dataset.px || 128, mine = el.dataset.mine === '1', full = el.dataset.full === '1';
+      A3D.snapshot(U.avNorm(a), px, full).then(u => { if (!u) return; if (!full) lsPut(avKey(a, px), u, mine); const img = new Image(); img.alt = ''; img.decoding = 'async'; img.src = u; el.replaceChildren(img); });
     });
   };
   const schedule = () => { if (upT) return; upT = setTimeout(() => { upT = 0; upgrade(); }, 30); };
   document.addEventListener('a3d-ready', schedule);
   U.avatarMine = null; // app.js kendi avatar anahtarını buraya yazar (yalnızca o cihazda saklanır)
-  U.avatar = function (a, size) {
+  U.avatar = function (a, size, full) {
     size = size || 48; const n = U.avNorm(a); const px = pxFor(size); const k = avKey(n, px);
     const bg = U.AV3.bg[n.bg] || U.AV3.bg[0];
-    const src = (window.A3D && A3D.peek(n, px)) || lsGet(k);
+    const src = (window.A3D && A3D.peek(n, px, !!full)) || (full ? null : lsGet(k));
     const mine = U.avatarMine && U.avatarMine === avKey(n, 0) ? '1' : '0';
     if (!src) schedule();
-    return `<span class="avatar av3${src ? ' rdy' : ''}" style="width:${size}px;height:${size}px;--avbg:${bg}" data-av="${encodeURIComponent(JSON.stringify(n))}" data-px="${px}" data-mine="${mine}" aria-hidden="true">${src ? `<img src="${src}" alt="">` : avatarSVG(n, size)}</span>`;
+    return `<span class="avatar av3${src ? ' rdy' : ''}" style="width:${size}px;height:${size}px;--avbg:${bg}" data-av="${encodeURIComponent(JSON.stringify(n))}" data-px="${px}" data-mine="${mine}"${full ? ' data-full="1"' : ''} aria-hidden="true">${src ? `<img src="${src}" alt="">` : avatarSVG(n, size)}</span>`;
   };
   U.avKey0 = (a) => avKey(a, 0);
   /* Canlı 3B avatar: sürükleyerek döndürülür, dokununca el sallar, göz kırpar. WebGL yoksa durağan görüntü kalır. */
@@ -251,60 +237,26 @@
   };
   let avid = 0;
   function avatarSVG(a, size) {
-    a = Object.assign({}, a || {}); if (a.hat === 'cap') a.acc = 'cap'; if (a.hat === 'hood') a.hair = 'hood';
-    if (!U.AV.hair.includes(a.hair)) a.hair = a.hair === 'ponytail' ? 'long' : 'short';
-    if (!U.AV.face.includes(a.face)) a.face = 'smile';
-    if (!U.AV.outfit.includes(a.outfit)) a.outfit = 'hoodie';
-    if (!U.AV.acc.includes(a.acc)) a.acc = 'none';
-    a.hairC = Math.min(a.hairC | 0, U.AV.hairC.length - 1);
-    a = Object.assign({ bg: 0, skin: 1, hair: 'short', hairC: 0, acc: 'none', face: 'smile', outfit: 'tshirt', beard: 'none' }, a); size = size || 48; const id = 'av' + (++avid);
-    const AV = U.AV, bg = AV.bg[a.bg] || AV.bg[0], sk = AV.skin[a.skin] || AV.skin[1], hc = AV.hairC[a.hairC] || AV.hairC[0];
-    const hood = a.hair === 'hood', cap = a.acc === 'cap' && !hood, mask = a.acc === 'mask', headset = a.acc === 'headset';
-    let hairBack = '', hairFront = '';
-    switch (a.hair) {
-      case 'short': hairFront = `<path d="M31.5 42c-1-12 7.5-18 18.5-18s19.5 6 18.5 18c-2-4.5-5-7-9-7.5-3 2-6 2.6-9.5 2.6S43 36.6 40 34.5c-4 .6-6.6 3-8.5 7.5z" fill="${hc}"/>`; break;
-      case 'side': hairFront = `<path d="M31.5 43c-1.5-13 7.5-19.5 19-19.5 11 0 19 6.5 18 18.5-3-6-9-8.5-17-8.5-6 0-11.5 1.4-15 4.5-2 1.2-3.5 2.8-5 5z" fill="${hc}"/><path d="M45 26c5 1.5 12 1.5 19 6" stroke="#000" stroke-opacity=".15" stroke-width="1.6" fill="none"/>`; break;
-      case 'long': hairBack = `<path d="M28.5 46c0-15 9.5-23 21.5-23s21.5 8 21.5 23v28c-4 3-9 4-13 3V60c5-4 8-9 9-15H33c1 6 4 11 9 15v17c-4 1-9 0-13.5-3z" fill="${hc}"/>`; hairFront = `<path d="M31.5 43c0-12 8.5-19 18.5-19s18.5 7 18.5 19c-3-5-9-8-18.5-8s-15.5 3-18.5 8z" fill="${hc}"/>`; break;
-      case 'bun': hairFront = `<circle cx="50" cy="20" r="7.5" fill="${hc}"/><path d="M31.5 42c0-12 8.5-18 18.5-18s18.5 6 18.5 18c-3-4.5-9-7-18.5-7s-15.5 2.5-18.5 7z" fill="${hc}"/>`; break;
-      case 'curly': hairFront = `<g fill="${hc}"><circle cx="34" cy="38" r="6"/><circle cx="39" cy="30" r="6.5"/><circle cx="47" cy="26" r="6.5"/><circle cx="55" cy="26" r="6.5"/><circle cx="62" cy="30" r="6.5"/><circle cx="66.5" cy="38" r="6"/></g>`; break;
-      case 'buzz': hairFront = `<path d="M31.5 41c0-11 8-17 18.5-17s18.5 6 18.5 17c-4-3.5-10.5-5.5-18.5-5.5S35.5 37.5 31.5 41z" fill="${hc}" opacity=".55"/>`; break;
-      case 'hood': hairBack = `<path d="M24 92V48c0-17 11.5-28 26-28s26 11 26 28v44z" fill="${hc}"/><path d="M24 92V48c0-17 11.5-28 26-28s26 11 26 28v44z" fill="#000" opacity=".12"/>`; hairFront = `<path d="M30 47c0-14 9-22 20-22s20 8 20 22" fill="none" stroke="${hc}" stroke-width="5"/><path d="M38 33c3-3 7.5-4.5 12-4.5s9 1.5 12 4.5" fill="none" stroke="#1b1b24" stroke-opacity=".25" stroke-width="2"/>`; break;
-    }
-    // Şapka varken saçın üst kısmı şapkanın altında kalır; yalnızca yanlar görünür
-    if (cap && a.hair !== 'none' && a.hair !== 'long') hairFront = `<path d="M31.5 43c-.5-4 0-7 1.5-9h34c1.5 2 2 5 1.5 9-1.5-2.5-3-4-5-4.5H36.5c-2 .5-3.5 2-5 4.5z" fill="${hc}"/>`;
-    if (cap && a.hair === 'long') hairFront = '';
-    const lineC = '#1b1b24';
-    const eyes = a.face === 'wink' ? `<circle cx="43.5" cy="47.5" r="2.6" fill="${lineC}"/><path d="M54 48q3-2.6 6 0" stroke="${lineC}" stroke-width="2.4" fill="none" stroke-linecap="round"/>`
-      : a.face === 'calm' ? `<path d="M40.5 47.5q3 2.2 6 0M53.5 47.5q3 2.2 6 0" stroke="${lineC}" stroke-width="2.4" fill="none" stroke-linecap="round"/>`
-      : `<circle cx="43.5" cy="47.5" r="2.6" fill="${lineC}"/><circle cx="56.5" cy="47.5" r="2.6" fill="${lineC}"/><circle cx="44.3" cy="46.6" r=".8" fill="#fff"/><circle cx="57.3" cy="46.6" r=".8" fill="#fff"/>`;
-    const mouth = mask ? '' : a.face === 'grin' ? `<path d="M44 56.5q6 7.5 12 0z" fill="${lineC}"/><path d="M46.5 59.5q3.5 2 7 0" stroke="#ff8fa3" stroke-width="1.6" fill="none"/>` : a.face === 'calm' ? `<path d="M46 58h8" stroke="${lineC}" stroke-width="2.4" stroke-linecap="round"/>` : `<path d="M44.5 56.5q5.5 5 11 0" stroke="${lineC}" stroke-width="2.4" fill="none" stroke-linecap="round"/>`;
-    const browC = a.hair === 'none' || a.hair === 'buzz' ? '#3b2a22' : hc;
-    const brows = a.face === 'calm' || a.acc === 'shades' ? '' : `<path d="M39.5 40.5q4-2 8 0M52.5 40.5q4-2 8 0" stroke="${browC}" stroke-width="2.2" fill="none" stroke-linecap="round" opacity=".9"/>`;
-    const beard = mask ? '' : a.beard === 'full' ? `<path d="M31.5 49c1 15 8 22 18.5 22s17.5-7 18.5-22c-2.5 5-6 8-9 8.5-2.5-1.8-5.7-2.8-9.5-2.8s-7 1-9.5 2.8c-3-.5-6.5-3.5-9-8.5z" fill="${hc}"/>` : a.beard === 'stubble' ? `<path d="M33 52c2 10 8 16.5 17 16.5S65 62 67 52c-2.5 4.5-5.5 6.5-8 6.8-2.5-1.6-5.5-2.4-9-2.4s-6.5.8-9 2.4c-2.5-.3-5.5-2.3-8-6.8z" fill="${hc}" opacity=".3"/>` : '';
-    let accFace = '', accTop = '';
-    switch (a.acc) {
-      case 'glasses': accFace = `<g fill="none" stroke="#1b1b24" stroke-width="2"><rect x="37.5" y="43" width="12" height="9" rx="3"/><rect x="50.5" y="43" width="12" height="9" rx="3"/><path d="M49.5 46.5h1"/></g>`; break;
-      case 'round': accFace = `<g fill="none" stroke="#c9893d" stroke-width="1.8"><circle cx="43.5" cy="47.5" r="5.2"/><circle cx="56.5" cy="47.5" r="5.2"/><path d="M48.7 47h2.6"/></g>`; break;
-      case 'shades': accFace = `<path d="M36.5 43.5h27v3.5c0 3.6-2.6 5.6-6 5.6s-5.4-2.4-6.2-5.2h-2.6c-.8 2.8-2.8 5.2-6.2 5.2s-6-2-6-5.6z" fill="#11151f"/><path d="M39 45h5" stroke="#fff" stroke-opacity=".35" stroke-width="1.4" stroke-linecap="round"/>`; break;
-      case 'mask': accFace = `<path d="M33.5 52h33v4c0 7.5-7.5 11.5-16.5 11.5S33.5 63.5 33.5 56z" fill="#1f2433"/><path d="M40 58.5h20" stroke="#5ef2ff" stroke-width="1.6" stroke-dasharray="2 2.5"/>`; break;
-      case 'headset': accTop = `<path d="M29.5 48c0-14 9-23.5 20.5-23.5S70.5 34 70.5 48" fill="none" stroke="#2b3248" stroke-width="3.6"/><rect x="26" y="44" width="7.5" height="12" rx="3" fill="#7c5cff"/><rect x="66.5" y="44" width="7.5" height="12" rx="3" fill="#7c5cff"/><path d="M29.5 55q1.5 7.5 10.5 8" stroke="#2b3248" stroke-width="2" fill="none"/><circle cx="40.5" cy="63" r="1.6" fill="#2b3248"/>`; break;
-      case 'cap': if (!hood) accTop = `<path d="M30.5 37c0-9.5 8.5-15.5 19.5-15.5S69.5 27.5 69.5 37z" fill="#4d8dff"/><path d="M30 36.5h40v2.5H30z" fill="#3a6fd8"/><path d="M50 37h22c1.5 0 2 2.8-.5 3.6L50 41z" fill="#3a6fd8"/><circle cx="50" cy="22" r="1.6" fill="#3a6fd8"/>`; break;
-    }
-    const of = a.outfit || 'tshirt';
-    const shoulders = (c) => `<path d="M18 100c1.5-15 13.5-24 32-24s30.5 9 32 24z" fill="${c}"/>`;
-    let body = shoulders(hood ? hc : '#2b3248'), collar = '';
-    if (of === 'tshirt') { collar = `<path d="M43 76.5q7 5 14 0" fill="none" stroke="#1f2433" stroke-width="2"/>`; }
-    if (of === 'hoodie') { body = shoulders(hood ? hc : '#3b4562') + `<path d="M40 77q10 9 20 0" fill="none" stroke="#1d2233" stroke-width="2.6"/><path d="M46 83v8M54 83v8" stroke="#e8ecf5" stroke-width="1.8" stroke-linecap="round"/>`; }
-    if (of === 'suit') { body = shoulders('#1f2537') + `<path d="M43.5 76.5 50 100l6.5-23.5z" fill="#f4f6fb"/><path d="M48.2 79.5h3.6l.9 3-.9 13h-3.6l-.9-13z" fill="#ff7a45"/><path d="M43.5 76.5 50 86l-5 2zM56.5 76.5 50 86l5 2z" fill="#151a28"/>`; }
-    if (of === 'coat') { body = shoulders('#f4f7fb') + `<path d="M50 80v20" stroke="#cfd6e4" stroke-width="1.8"/><rect x="57" y="86" width="9" height="7" rx="1.5" fill="#22d3ee"/>`; collar = `<path d="M44 76l6 6 6-6" fill="#dfe6f2"/>`; }
-    if (of === 'cardigan') { body = shoulders('#b46a8c') + `<path d="M44 76.5 50 100l6-23.5z" fill="#f4e9da"/><circle cx="50" cy="89" r="1.2" fill="#7a3d58"/><circle cx="50" cy="95" r="1.2" fill="#7a3d58"/>`; }
-    if (of === 'uniform') { body = shoulders('#b5332a') + `<path d="M44 77.5h12v5.5H44z" fill="#ffd166"/><circle cx="46" cy="90" r="1.6" fill="#ffd166"/><circle cx="54" cy="90" r="1.6" fill="#ffd166"/>`; }
-    return `<svg class="avatar" width="${size}" height="${size}" viewBox="0 0 100 100" aria-hidden="true"><defs><clipPath id="${id}c"><circle cx="50" cy="50" r="50"/></clipPath><radialGradient id="${id}s" cx=".4" cy=".3" r=".8"><stop offset=".6" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#5a2e1a" stop-opacity=".16"/></radialGradient></defs>
+    const n = U.avNorm(a), V = U.AV3; size = size || 48; const id = 'av' + (++avid);
+    const bg = V.bg[n.bg], c1 = V.c1[n.c1], c2 = V.c2[n.c2], led = V.faceC[n.faceC], dk = '#12151f';
+    const wide = n.head === 'tv' || n.head === 'visor' ? 6 : 0;
+    const head = n.head === 'dome' ? `<ellipse cx="50" cy="46" rx="22" ry="20" fill="${c1}"/>` : `<rect x="${28 - wide / 2}" y="27" width="${44 + wide}" height="${n.head === 'visor' ? 32 : 37}" rx="${n.head === 'cube' ? 5 : 10}" fill="${c1}"/>`;
+    const sy = n.head === 'visor' ? 37 : 34, sh = n.head === 'visor' ? 13 : 24;
+    const screen = `<rect x="33" y="${sy}" width="34" height="${sh}" rx="${Math.min(7, sh / 2)}" fill="${dk}"/>`;
+    const ey = sy + sh * .42, my = sy + sh * .74;
+    const eye = (x) => n.face === 'heart' ? `<path d="M${x} ${ey + 3}c-4-3-6-5-3-7.5 1.6-1.2 3 0 3 1 0-1 1.4-2.2 3-1 3 2.5 1 4.5-3 7.5z" fill="${led}"/>` : n.face === 'star' ? `<path d="M${x} ${ey - 4}l1.2 2.6 2.8.3-2.1 1.9.6 2.8-2.5-1.4-2.5 1.4.6-2.8-2.1-1.9 2.8-.3z" fill="${led}"/>` : n.face === 'sleepy' || n.face === 'grin' ? `<path d="M${x - 3.5} ${ey + 1}q3.5 ${n.face === 'grin' ? -4 : 3} 7 0" stroke="${led}" stroke-width="2.4" fill="none" stroke-linecap="round"/>` : `<rect x="${x - 2.6}" y="${ey - 4}" width="5.2" height="${n.head === 'visor' ? 5 : 8}" rx="2.6" fill="${led}"/>`;
+    const eyes = n.face === 'cool' ? `<rect x="36" y="${ey - 3}" width="28" height="6" rx="3" fill="${led}"/>` : eye(43) + (n.face === 'wink' ? `<path d="M53.5 ${ey + 1}q3.5-3 7 0" stroke="${led}" stroke-width="2.4" fill="none" stroke-linecap="round"/>` : eye(57));
+    const mouth = n.head === 'visor' ? '' : n.face === 'wow' ? `<ellipse cx="50" cy="${my}" rx="2.6" ry="3" fill="none" stroke="${led}" stroke-width="2"/>` : `<path d="M45 ${my - 1}q5 4 10 0" stroke="${led}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;
+    const ant = n.hat !== 'none' && n.hat !== 'halo' || n.ant === 'none' ? '' : n.ant === 'twin' ? `<path d="M42 27l-4-9M58 27l4-9" stroke="#b9c0cf" stroke-width="2"/><circle cx="38" cy="17" r="3" fill="${c2}"/><circle cx="62" cy="17" r="3" fill="${c2}"/>` : n.ant === 'horns' ? `<path d="M36 29l-5-9 9 5zM64 29l5-9-9 5z" fill="${c2}"/>` : `<path d="M50 27V16" stroke="#b9c0cf" stroke-width="2"/><circle cx="50" cy="14" r="4" fill="${n.ant === 'dish' || n.ant === 'propeller' ? c2 : led}"/>`;
+    const hats = { cap: `<path d="M31 29c0-8 8-13 19-13s19 5 19 13z" fill="${c2}"/><path d="M50 29h24c1 0 1 2-1 2.4H50z" fill="${c2}"/>`, beanie: `<path d="M30 30c0-10 9-16 20-16s20 6 20 16z" fill="${c2}"/><circle cx="50" cy="13" r="4" fill="#f3f4f8"/>`, crown: `<path d="M35 28l2-12 6 7 7-10 7 10 6-7 2 12z" fill="#f5b301"/>`, party: `<path d="M44 28l7-20 6 20z" fill="#ff7ab6"/><circle cx="51" cy="8" r="3" fill="#ffd43b"/>`, santa: `<path d="M33 28c2-10 10-16 22-13 6 1 9 6 11 11z" fill="#e5484d"/><rect x="31" y="25" width="38" height="5" rx="2.5" fill="#f3f4f8"/>`, grad: `<path d="M28 19l22-6 22 6-22 6z" fill="#1d2130"/><rect x="40" y="21" width="20" height="7" fill="#1d2130"/>`, wizard: `<path d="M38 28l10-26 14 26z" fill="#4b2fcf"/><rect x="30" y="25" width="40" height="4" rx="2" fill="#4b2fcf"/>`, halo: `<ellipse cx="50" cy="15" rx="13" ry="3.5" fill="none" stroke="#ffe58a" stroke-width="2.6"/>` };
+    const hat = hats[n.hat] || '';
+    const neck = n.extra === 'scarf' ? `<rect x="40" y="63" width="20" height="6" rx="3" fill="${c2}"/>` : n.extra === 'bowtie' ? `<path d="M42 64l8 3-8 3zM58 64l-8 3 8 3z" fill="${c2}"/>` : '';
+    const deco = n.deco === 'none' ? `<rect x="42" y="79" width="16" height="8" rx="2.5" fill="${dk}"/><circle cx="46" cy="83" r="1.6" fill="#ff7ab6"/><circle cx="50" cy="83" r="1.6" fill="${led}"/><circle cx="54" cy="83" r="1.6" fill="#ffd43b"/>` : `<circle cx="50" cy="83" r="5" fill="${c2}"/>`;
+    return `<svg class="avatar" width="${size}" height="${size}" viewBox="0 0 100 100" aria-hidden="true"><defs><clipPath id="${id}c"><circle cx="50" cy="50" r="50"/></clipPath></defs>
       <g clip-path="url(#${id}c)"><rect width="100" height="100" fill="${bg}"/><circle cx="20" cy="16" r="30" fill="#fff" opacity=".1"/>
-      ${hairBack}${body}<rect x="45" y="62" width="10" height="15" rx="2" fill="${sk}"/><rect x="45" y="62" width="10" height="6" fill="#000" opacity=".08"/>${collar}
-      <ellipse cx="31.8" cy="48.5" rx="3.3" ry="4.6" fill="${sk}"/><ellipse cx="68.2" cy="48.5" rx="3.3" ry="4.6" fill="${sk}"/>
-      <ellipse cx="50" cy="47" rx="18.5" ry="20.5" fill="${sk}"/><ellipse cx="50" cy="47" rx="18.5" ry="20.5" fill="url(#${id}s)"/>
-      ${beard}${hairFront}${brows}${eyes}<circle cx="39" cy="54.5" r="2.8" fill="#ff8fa3" opacity="${mask ? 0 : .32}"/><circle cx="61" cy="54.5" r="2.8" fill="#ff8fa3" opacity="${mask ? 0 : .32}"/>${mouth}${accFace}${accTop}</g></svg>`;
+      <rect x="45" y="62" width="10" height="9" fill="#b9c0cf"/><path d="M22 104c0-22 10-34 28-34s28 12 28 34z" fill="${c1}"/>${deco}${neck}
+      <circle cx="${n.head === 'visor' ? 26 : 27}" cy="46" r="4" fill="${c2}"/><circle cx="${n.head === 'visor' ? 74 : 73}" cy="46" r="4" fill="${c2}"/>
+      ${head}${screen}${eyes}${mouth}${ant}${hat}</g></svg>`;
   }
   U.avatarSVG = avatarSVG;
 

@@ -13,7 +13,7 @@
   };
   let ACC = ls.get(ACC_KEY, { list: [], cur: null });
   const progKey = (id) => 'sqllab_p_' + id;
-  const defProg = () => ({ track: 'sql', codeRuns: 0, projDone: {}, xp: 0, streak: 0, best: 0, lastDay: null, hearts: 5, heartTs: Date.now(), done: {}, labs: {}, todayXp: 0, today: null, perfect: 0, runs: 0, hist: [], gems: 50, freezes: 0, xpLog: {}, mistakes: [], q: null, qDone: 0, answered: 0, correct: 0, bestCombo: 0, labWins: 0, frozen: 0, quiz: {}, quizN: 0, trackXp: {}, v: 4 });
+  const defProg = () => ({ track: 'sql', codeRuns: 0, projDone: {}, tlabs: {}, bdg: {}, xp: 0, streak: 0, best: 0, lastDay: null, hearts: 5, heartTs: Date.now(), done: {}, labs: {}, todayXp: 0, today: null, perfect: 0, runs: 0, hist: [], gems: 50, freezes: 0, xpLog: {}, mistakes: [], q: null, qDone: 0, answered: 0, correct: 0, bestCombo: 0, labWins: 0, frozen: 0, quiz: {}, quizN: 0, trackXp: {}, v: 4 });
   const defSet = () => ({ sound: true, haptics: true, font: 100, rm: false, accent: 0, goal: 20, remind: '20:00', theme: 'dark', lang: 'tr' });
   let P = null, S = defProg();
   const saveAcc = () => ls.set(ACC_KEY, ACC);
@@ -101,6 +101,7 @@
     if (window.I18N) I18N.set(st.lang || 'tr');
     r.style.setProperty('--zoom', st.font / 100);
     document.body.style.zoom = st.font === 100 ? '' : st.font / 100;
+    applySkin();
   }
   let AC = null;
   function tone(seq) {
@@ -416,38 +417,79 @@
     const names = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
     const box = h(`<div style="text-align:center"><div style="color:var(--sig);width:56px;margin:0 auto">${IC.pulse}</div><h2 style="margin:4px 0">${streakNow()} günlük seri</h2><p class="sub">En uzun serin: ${S.best} gün · Dondurucu: ${S.freezes}/2</p>
       <div class="week">${days.map(([d, on]) => { const [y, m, dd] = d.split('-').map(Number); return `<div class="${on ? 'on' : ''}"><i>${on ? IC.check : ''}</i><span>${names[new Date(y, m - 1, dd).getDay()]}</span></div>`; }).join('')}</div>
-      <p class="sub" style="font-size:14px">Bir günü kaçırırsan seri dondurucu serini korur. Mağazadan alabilirsin.</p><div style="display:flex;gap:10px"><button class="btn shp" style="flex:1" type="button">Mağaza</button>${streakNow() > 0 ? `<button class="btn ghost shr" style="flex:1" type="button">${IC.share} ${esc(I18('Paylaş'))}</button>` : ''}</div></div>`);
+      <p class="sub" style="font-size:14px">Bir günü kaçırırsan seri dondurucu serini korur. Market’ten alabilirsin.</p><div style="display:flex;gap:10px"><button class="btn shp" style="flex:1" type="button">Mağaza</button>${streakNow() > 0 ? `<button class="btn ghost shr" style="flex:1" type="button">${IC.share} ${esc(I18('Paylaş'))}</button>` : ''}</div></div>`);
     const s = sheet(box); $('.shp', box).addEventListener('click', () => { s.close(); setTimeout(shop, 60); });
     const sh = $('.shr', box); sh && sh.addEventListener('click', () => shareText('QuaTro CodLab', I18('QuaTro CodLab’da {n} günlük serim var! Sen de kodlamayı her gün biraz öğren.').replace('{n}', streakNow()), SITE));
   }
-  function shop() {
-    refill();
-    const items = [
-      ['hearts', 'Enerjiyi doldur', 'Beş enerji hücresinin hepsi dolar.', 40, IC.energy, 'var(--good)', () => S.hearts < 5, 'Enerjin zaten dolu.'],
-      ['freeze', 'Seri dondurucu', 'Bir gün ders yapmazsan serin bozulmaz. En fazla 2 tane taşıyabilirsin.', 100, IC.ice, 'var(--sig)', () => S.freezes < 2, 'Zaten 2 dondurucun var.'],
-      ['hint', 'Rehber tamamı', 'Tüm seviyelerin rehber kartları zaten ücretsiz. Çiplerin sende kalsın!', 0, IC.book, 'var(--gold)', () => false, 'Bu ücretsiz: seviyeye dokun, “Rehber”i aç.']
-    ];
-    const box = h(`<div><h3 style="margin:0 0 4px">Mağaza</h3><p class="sub">Çip: <b style="color:var(--gold)">${S.gems}</b>. Ders, görev, lab ve projelerden çip kazanırsın. Gerçek parayla satış yok.</p><div class="shop"></div></div>`);
-    items.forEach(([id, t, d, price, ic, col, can, why]) => {
-      const row = h(`<div class="shop-row"><div class="si" style="color:${col}">${ic}</div><div style="flex:1"><b>${t}</b><p>${d}</p></div>${price ? `<button class="btn small" type="button">${IC.chip}${price}</button>` : ''}</div>`);
-      const b = $('button', row);
-      b && b.addEventListener('click', () => {
-        if (!can()) return toast(why);
-        if (S.gems < price) return toast('Yeterli çipin yok. Görevleri tamamlayarak kazanabilirsin.');
-        S.gems -= price; if (id === 'hearts') { S.hearts = 5; S.heartTs = Date.now(); } if (id === 'freeze') S.freezes++;
-        save(); renderTop(); sndWin(); toast('Satın alındı!'); s.close();
-      });
-      $('.shop', box).appendChild(row);
-    });
-    $('.shop', box).appendChild(h(`<div class="sec-title" style="margin:14px 0 6px">${esc(I18('Avatar parçaları'))}</div>`));
-    AV_SHOP.forEach(([k, v, t, price]) => {
-      const own = avOwned(k, v);
-      const row = h(`<div class="shop-row"><div class="si av-si">${UI.avatar(Object.assign(P && P.avatar ? UI.avNorm(P.avatar) : UI.defaultAvatar(), { [k]: v }, k === 'hat' && P && P.avatar && UI.avNorm(P.avatar).hair === 'mohawk' ? { hair: 'short' } : {}), 44)}</div><div style="flex:1"><b>${esc(I18(t))}</b><p>${own ? esc(I18('Sende var. Avatar düzenleyicisinden seçebilirsin.')) : esc(I18('Avatarında kullanmak için aç.'))}</p></div>${own ? `<span class="q-ok">${IC.check}</span>` : `<button class="btn small" type="button">${IC.chip}${price}</button>`}</div>`);
-      const b = $('button', row); b && b.addEventListener('click', () => avBuy(k, v, () => { s.close(); setTimeout(shop, 150); }));
-      $('.shop', box).appendChild(row);
-    });
-    const s = sheet(box);
+  /* ---------- Market: Premium (Google Play ile; satın alım sunucuda doğrulanınca etkinleşir) + Çip dükkânı ---------- */
+  const PREMIUM = [
+    { id: 'vip_monthly', kind: 'vip', name: 'CodLab VIP · Aylık', price: '79,99 ₺', per: 'ay', tag: '' },
+    { id: 'vip_yearly', kind: 'vip', name: 'CodLab VIP · Yıllık', price: '599,99 ₺', per: 'yıl', tag: '%37 indirim' },
+    { id: 'remove_ads', kind: 'ads', name: 'Reklamsız', price: '149,99 ₺', per: 'tek seferlik', tag: '' }
+  ];
+  const CHIP_PACKS = [['chips_500', 500, 0, '29,99 ₺'], ['chips_1200', 1200, 100, '59,99 ₺'], ['chips_3000', 3000, 450, '129,99 ₺'], ['chips_7000', 7000, 1400, '249,99 ₺']];
+  const VIP_PERKS = ['Sınırsız enerji: hata yapınca ders kesilmez', 'Her ay 2 seri dondurucu hediye', 'Özel VIP teması, profil çerçevesi ve rozeti', 'Reklamsız kullanım', 'Her gün ek çip ödülü'];
+  function premiumInfo(name) {
+    const box = h(`<div style="text-align:center"><div style="color:var(--gold);width:52px;margin:0 auto">${IC.crown}</div><h3 style="margin:6px 0">${esc(I18(name))}</h3>
+      <p class="sub">${esc(I18('Premium satın alımlar CodLab Google Play’de yayınlandığında, Play Faturalandırma üzerinden açılacak. Ödeme Google tarafından alınır; kart bilgin bize ulaşmaz.'))}</p>
+      <p class="sub" style="font-size:12.5px">${esc(I18('18 yaşından küçüksen satın almadan önce ebeveyninden izin al.'))}</p></div>`);
+    sheet(box);
   }
+  function shop(tab0) {
+    refill();
+    const w = h(`<div class="mkt"><div class="segm ach-seg" role="tablist"><button type="button" role="tab">${IC.crown} ${esc(I18('Premium'))}</button><button type="button" role="tab">${IC.chip} ${esc(I18('Çip dükkânı'))}</button></div><div class="mkt-body"></div></div>`);
+    page(I18('Market'), w);
+    let tab = tab0 || 0; const body = $('.mkt-body', w);
+    const premium = () => {
+      body.appendChild(h(`<div class="card mkt-vip"><div class="mkt-vh">${IC.crown}<div><b>CodLab VIP</b><small>${esc(I18('Öğrenmeyi hızlandıran ayrıcalıklar'))}</small></div></div>
+        <ul>${VIP_PERKS.map(x => `<li>${IC.check}${esc(I18(x))}</li>`).join('')}</ul><div class="mkt-plans"></div></div>`));
+      PREMIUM.filter(p => p.kind === 'vip').forEach(p => {
+        const b = h(`<button type="button" class="mkt-plan">${p.tag ? `<em>${esc(I18(p.tag))}</em>` : ''}<b>${esc(I18(p.per === 'ay' ? 'Aylık' : 'Yıllık'))}</b><span>${esc(p.price)}</span><small>/ ${esc(I18(p.per))}</small></button>`);
+        b.addEventListener('click', () => premiumInfo(p.name)); $('.mkt-plans', body).appendChild(b);
+      });
+      const ad = PREMIUM.find(p => p.kind === 'ads');
+      const ar = h(`<div class="shop-row"><div class="si" style="color:var(--sig)">${IC.shield}</div><div style="flex:1"><b>${esc(I18(ad.name))}</b><p>${esc(I18('Tek seferlik alım; uygulamadaki tüm reklamları kalıcı olarak kapatır. Şu an CodLab’de reklam yok; reklam eklenirse bu paket etkinleşir.'))}</p></div><button class="btn small ghost" type="button">${esc(ad.price)}</button></div>`);
+      $('button', ar).addEventListener('click', () => premiumInfo(ad.name));
+      body.appendChild(h(`<div class="sec-title">${esc(I18('Reklamsız kullanım'))}</div>`)); body.appendChild(ar);
+      body.appendChild(h(`<div class="sec-title">${esc(I18('Elmas paketleri'))} <span class="mute" style="font:600 12px var(--sans)">${esc(I18('uygulamada çip olarak geçer'))}</span></div>`));
+      const g = h('<div class="mkt-packs"></div>');
+      CHIP_PACKS.forEach(([id, n, bonus, price], i) => {
+        const b = h(`<button type="button" class="mkt-pack">${bonus ? `<em>+${bonus} ${esc(I18('hediye'))}</em>` : ''}<span class="mkt-gems">${IC.gem}${'<i></i>'.repeat(i)}</span><b>${n.toLocaleString('tr-TR')}</b><small>${esc(I18('çip'))}</small><span class="mkt-price">${esc(price)}</span></button>`);
+        b.addEventListener('click', () => premiumInfo(`${n} ${I18('çip')}`)); g.appendChild(b);
+      });
+      body.appendChild(g);
+      body.appendChild(h(`<p class="sub mkt-legal">${esc(I18('Fiyatlara KDV dahildir. Abonelikler Google Play hesabından istediğin an iptal edilebilir; iptal, dönem sonunda geçerli olur. Dijital içerik anında teslim edildiği için, onayınla cayma hakkı kullanılamaz. Ayrıntılar Kullanım Koşulları’nda.'))}</p>`));
+    };
+    const chips = () => {
+      const items = [
+        ['hearts', 'Enerjiyi doldur', 'Beş enerji hücresinin hepsi dolar.', 40, IC.energy, 'var(--good)', () => S.hearts < 5, 'Enerjin zaten dolu.'],
+        ['freeze', 'Seri dondurucu', 'Bir gün ders yapmazsan serin bozulmaz. En fazla 2 tane taşıyabilirsin.', 100, IC.ice, 'var(--sig)', () => S.freezes < 2, 'Zaten 2 dondurucun var.']
+      ];
+      body.appendChild(h(`<div class="card ach-top"><div class="si" style="color:var(--gold);width:40px">${IC.chip}</div><div style="flex:1"><b class="big">${S.gems}</b><p class="sub" style="margin:2px 0 0">${esc(I18('çipin var. Ders, görev, lab, proje ve rozetlerden kazanırsın.'))}</p></div></div>`));
+      const box = h('<div class="shop"></div>'); body.appendChild(box);
+      items.forEach(([id, t, d, price, ic, col, can, why]) => {
+        const row = h(`<div class="shop-row"><div class="si" style="color:${col}">${ic}</div><div style="flex:1"><b>${esc(I18(t))}</b><p>${esc(I18(d))}</p></div><button class="btn small" type="button">${IC.chip}${price}</button></div>`);
+        $('button', row).addEventListener('click', () => {
+          if (!can()) return toast(I18(why));
+          if (S.gems < price) return toast(I18('Yeterli çipin yok. Görevleri tamamlayarak kazanabilirsin.'));
+          S.gems -= price; if (id === 'hearts') { S.hearts = 5; S.heartTs = Date.now(); } if (id === 'freeze') S.freezes++;
+          save(); renderTop(); sndWin(); toast(I18('Satın alındı!')); render();
+        });
+        box.appendChild(row);
+      });
+      box.appendChild(h(`<div class="sec-title" style="margin:14px 0 6px">${esc(I18('Robot parçaları'))}</div>`));
+      AV_SHOP.forEach(([k, v, t, price]) => {
+        const own = avOwned(k, v);
+        const row = h(`<div class="shop-row"><div class="si av-si">${UI.avatar(Object.assign(P && P.avatar ? UI.avNorm(P.avatar) : UI.defaultAvatar(), { [k]: v }), 44, ['move', 'extra', 'deco', 'arms'].includes(k))}</div><div style="flex:1"><b>${esc(I18(t))}</b><p>${own ? esc(I18('Sende var · robot atölyesinde tak')) : esc(I18('Robot atölyesinde kullanılabilir'))}</p></div>${own ? '' : `<button class="btn small" type="button">${IC.chip}${price}</button>`}</div>`);
+        const b = $('button', row); b && b.addEventListener('click', () => avBuy(k, v, render));
+        box.appendChild(row);
+      });
+    };
+    const render = () => { body.innerHTML = ''; $$('.mkt .ach-seg button', w).forEach((b, i) => { b.classList.toggle('on', i === tab); b.setAttribute('aria-selected', i === tab); }); (tab ? chips : premium)(); };
+    $$('.mkt .ach-seg button', w).forEach((b, i) => b.addEventListener('click', () => { tab = i; render(); sndTap(); }));
+    render();
+  }
+
 
   let tab = 'home';
   const pct = n => (I18N.lang === 'tr' ? '%' + n : n + '%');
@@ -457,7 +499,7 @@
     tab = t; $$('.nav button').forEach(b => b.classList.toggle('on', b.dataset.t === t || (t === 'league' && b.dataset.t === 'home')));
     const v = $('#view'); v.innerHTML = ''; v.scrollTop = 0; VIEWS[t](v); renderTop();
     const tr = curTrack(); const lb = $('.nav button[data-t="labs"] span'), tb = $('.nav button[data-t="term"] span');
-    if (lb) lb.textContent = I18(tr.id === 'sql' ? 'Lablar' : 'Projeler'); if (tb) tb.textContent = I18(tr.id === 'sql' ? 'Terminal' : 'Konsol');
+    if (lb) lb.textContent = I18(tr.id === 'sql' || tlabsOf(tr.id).length ? 'Lablar' : 'Projeler'); if (tb) tb.textContent = I18(tr.id === 'sql' ? 'Terminal' : 'Konsol');
     setTimeout(flushAwards, 700);
   }
   const I18 = (s) => window.I18N ? I18N.t(s) : s;
@@ -465,70 +507,99 @@
   /* =========================================================
      7. HESAP OLUŞTURMA (ONBOARDING)
      ========================================================= */
-  const avDesc = (a) => { const n = UI.avNorm(a), N = UI.AV3.N; return I18('Avatar') + ': ' + [N.hair[n.hair], N.eyes[n.eyes], N.face[n.face], N.outfit[n.outfit]].concat(n.beard !== 'none' ? [N.beard[n.beard]] : [], n.acc !== 'none' ? [N.acc[n.acc]] : [], n.hat !== 'none' ? [N.hat[n.hat]] : []).map(x => I18(x)).join(', '); };
+  const avDesc = (a) => { const n = UI.avNorm(a), N = UI.AV3.N; return I18('Robot yoldaş') + ': ' + [N.body[n.body] + ' ' + I18('gövde'), N.head[n.head] + ' ' + I18('kafa'), N.face[n.face], N.move[n.move]].concat(n.hat !== 'none' ? [N.hat[n.hat]] : [], n.extra !== 'none' ? [N.extra[n.extra]] : []).map(x => I18(x)).join(', '); };
   // Çiple açılan avatar parçaları (mağaza). Hâlihazırda kullanılan parça sahiplenilmiş sayılır.
-  const AV_SHOP = [['hat', 'crown', 'Taç', 150], ['hair', 'mohawk', 'Mohikan saç', 80], ['acc', 'shades', 'Güneş gözlüğü', 60], ['outfit', 'suit', 'Takım elbise', 80], ['hairC', 5, 'Mor saç rengi', 40], ['hairC', 6, 'Mavi saç rengi', 40], ['hairC', 7, 'Pembe saç rengi', 40]];
+  const AV_SHOP = [['hat', 'crown', 'Taç', 150], ['head', 'tv', 'Televizyon kafa', 60], ['move', 'hover', 'Jet', 90], ['ant', 'propeller', 'Pervane anten', 70], ['extra', 'jetpack', 'Jetpack', 120], ['c1', 10, 'Altın gövde', 100], ['face', 'pixel', 'Piksel yüz', 40], ['deco', 'gear', 'Dişli çıkartma', 30], ['arms', 'tool', 'Anahtar kol', 50]];
   const avPrice = (k, v) => { const it = AV_SHOP.find(x => x[0] === k && x[1] === v); return it ? it[3] : 0; };
-  /* ---------- Başarım ödülleri: kostümler ve profil arka planları (çiple alınmaz, yalnız başarımla açılır) ---------- */
-  const PBG = [['none', 'Varsayılan'], ['xmas', 'Noel'], ['newyear', 'Yeni yıl'], ['halloween', 'Cadılar'], ['night', 'Gece kuşu'], ['sunrise', 'Gün doğumu'], ['matrix', 'Matrix'], ['space', 'Uzay'], ['ocean', 'Okyanus'], ['gold', 'Altın']];
-  // rozet adı → açtığı ödüller (k:v). Zaman/olay rozetleri S.ach'te tutulur.
+  /* ---------- Ödüller: robot parçaları, profil arka planı, uygulama teması, profil çerçevesi, unvan ----------
+     Bunlar çiple alınmaz; her biri belirli bir başarımla açılır (RW: rozet adı → ödül anahtarları). */
+  const PBG = [['none', 'Varsayılan'], ['xmas', 'Noel'], ['newyear', 'Yeni yıl'], ['halloween', 'Cadılar'], ['night', 'Gece kuşu'], ['sunrise', 'Gün doğumu'], ['matrix', 'Matrix'], ['space', 'Uzay'], ['ocean', 'Okyanus'], ['gold', 'Altın'],
+    ['aurora', 'Kutup ışıkları'], ['sakura', 'Sakura'], ['lava', 'Lav'], ['forest', 'Orman'], ['circuit', 'Devre kartı'], ['galaxy', 'Galaksi'], ['desert', 'Çöl'], ['ice', 'Buzul'], ['neon', 'Neon'], ['rainbow', 'Gökkuşağı']];
+  // Uygulama temaları: koyu modda bütün yüzeyleri, aydınlık modda vurgu rengini değiştirir
+  const SKINS = [['none', 'Gece atölyesi'],
+    ['ocean', 'Okyanus', { pri: '#0ea5c6', pri2: '#0b7f99', sig: '#7dd3fc', bg: '#071419', bg2: '#0a1a21', card: '#0e222b', card2: '#132c37', line: '#1c3a47', line2: '#25495a' }],
+    ['forest', 'Orman', { pri: '#22c55e', pri2: '#15803d', sig: '#a3e635', bg: '#08120c', bg2: '#0b1810', card: '#102016', card2: '#15291d', line: '#1e3a28', line2: '#284a34' }],
+    ['sunset', 'Gün batımı', { pri: '#ff7a45', pri2: '#e0531c', sig: '#ffd166', bg: '#150c0e', bg2: '#1b1013', card: '#22151a', card2: '#2b1b21', line: '#3a2530', line2: '#4a2f3c' }],
+    ['retro', 'Retro terminal', { pri: '#34d399', pri2: '#1f9e72', sig: '#5ef2ff', bg: '#020a05', bg2: '#04100a', card: '#07160e', card2: '#0b1f14', line: '#12321f', line2: '#1a432a' }],
+    ['candy', 'Şeker', { pri: '#f472b6', pri2: '#db2777', sig: '#a5f3fc', bg: '#140c16', bg2: '#1a101d', card: '#211526', card2: '#2a1b31', line: '#3a2742', line2: '#4a3254' }],
+    ['midnight', 'Gece mavisi', { pri: '#4d8dff', pri2: '#2f6ae0', sig: '#93c5fd', bg: '#060a16', bg2: '#09101f', card: '#0e1629', card2: '#131d34', line: '#1d2a48', line2: '#27365a' }],
+    ['lava', 'Lav', { pri: '#ef4444', pri2: '#b91c1c', sig: '#fbbf24', bg: '#120707', bg2: '#180a09', card: '#200e0d', card2: '#2a1311', line: '#3d1c19', line2: '#4f2420' }],
+    ['royal', 'Kraliyet', { pri: '#c9a227', pri2: '#9c7a12', sig: '#c4b5fd', bg: '#0d0a14', bg2: '#120e1b', card: '#191325', card2: '#21192f', line: '#30254a', line2: '#3d2f5c' }]];
+  const FRAMES = [['none', 'Çerçevesiz'], ['bronze', 'Bronz'], ['silver', 'Gümüş'], ['gold', 'Altın'], ['diamond', 'Elmas'], ['neon', 'Neon'], ['fire', 'Alev'], ['rainbow', 'Gökkuşağı'], ['circuit', 'Devre']];
+  const TITLES = [['none', 'Unvan yok'], ['sorgu', 'Sorgu ustası'], ['web', 'Web mimarı'], ['stil', 'Stil gurusu'], ['js', 'Script büyücüsü'], ['py', 'Pythonist'], ['cs', 'C# ustası'], ['robot', 'Robot terbiyecisi'],
+    ['seri', 'Seri canavarı'], ['lab', 'Lab dedektifi'], ['gece', 'Gece kodcusu'], ['hata', 'Hata avcısı'], ['kombo', 'Kombo kralı'], ['efsane', 'CodLab efsanesi']];
   const RW = {
-    'Yılbaşı gecesi': ['bg:xmas', 'hat:santa'], 'Yeni yıl': ['bg:newyear', 'hat:party'], 'Cadılar bayramı': ['bg:halloween', 'hat:wizard'], 'Kış ruhu': ['outfit:xmas'],
-    'Gece kuşu': ['bg:night'], 'Erken kalkan': ['bg:sunrise'], '7 gün seri': ['acc:scarf'], '30 gün seri': ['bg:gold'],
-    'Terminal kurdu': ['bg:matrix', 'outfit:hacker'], 'SQL uzmanı': ['hat:grad'], 'Gezgin': ['outfit:astro'], 'Uzman avcısı': ['acc:vr'], 'İki sunucu': ['bg:ocean'], 'Altı dilli': ['bg:space']
+    // robot parçaları
+    'Yılbaşı gecesi': ['bg:xmas', 'hat:santa'], 'Yeni yıl': ['bg:newyear', 'hat:party'], 'Cadılar bayramı': ['bg:halloween', 'hat:wizard'], 'Kış ruhu': ['extra:scarf', 'bg:ice'],
+    'Gece kuşu': ['bg:night', 'face:sleepy', 'title:gece'], 'Erken kalkan': ['bg:sunrise', 'deco:leaf'], '7 gün seri': ['ant:spring'], '14 gün seri': ['bg:aurora'], '30 gün seri': ['bg:gold', 'hat:halo'],
+    '50 gün seri': ['skin:lava'], '100 gün seri': ['frame:fire', 'title:seri'], 'Terminal kurdu': ['bg:matrix', 'face:cool'], '200 SQL sorgusu': ['skin:retro'], 'SQL uzmanı': ['hat:grad', 'title:sorgu'],
+    'Gezgin': ['extra:backpack'], 'Uzman avcısı': ['head:visor'], 'İki sunucu': ['bg:ocean', 'ant:dish'], 'Altı dilli': ['bg:space', 'extra:cape'], 'Kapı kırıcı': ['ant:horns'],
+    'Konsol kurdu': ['extra:headset'], '100 kod çalıştırma': ['deco:code'], 'Kusursuz 10': ['extra:bowtie'], 'Kusursuz 25': ['skin:forest'], 'Haftanın yıldızı': ['face:heart'], '2500 XP': ['face:star'],
+    'Kombo 15': ['frame:neon'], 'Kombo 25': ['face:wow'], 'Kombo 40': ['bg:lava', 'title:kombo'], '1000 XP': ['c1:11', 'skin:sunset'], '10000 XP': ['bg:galaxy'], '25000 XP': ['skin:royal'],
+    '25 ders': ['skin:ocean'], '50 ders': ['move:spring'], 'Robotik Orta': ['move:treads'], 'Seviye 10': ['skin:midnight'], '30 görev ödülü': ['skin:candy'], '23 Nisan': ['bg:sakura'], 'Programcılar günü': ['bg:desert'],
+    'HTML uzmanı': ['title:web'], 'CSS uzmanı': ['title:stil'], 'JavaScript uzmanı': ['bg:neon', 'title:js'], 'Python uzmanı': ['bg:forest', 'title:py'], 'C# uzmanı': ['title:cs'], 'Robotik uzmanı': ['bg:circuit', 'title:robot'],
+    'Robotik lab ustası': ['frame:circuit'], '25 SQL labı': ['title:lab'], '1000 doğru cevap': ['title:hata'], '7 sertifika': ['title:efsane'], '7 alanda ders': ['bg:rainbow'],
+    '10 rozet': ['frame:bronze'], '25 rozet': ['frame:silver'], '50 rozet': ['frame:gold'], '100 rozet': ['frame:diamond'], '200 rozet': ['frame:rainbow']
   };
   const RW_BY = {}; Object.entries(RW).forEach(([b, list]) => list.forEach(k => { RW_BY[k] = b; }));
   let _bc = null, _bt = 0; const badgesC = () => { const t = Date.now(); if (!_bc || t - _bt > 800) { _bc = badges(); _bt = t; } return _bc; };
   const badgeOn = (name) => { const b = badgesC().find(x => x[0] === name); return !!(b && b[2]); };
   const rwOwned = (key) => !RW_BY[key] || badgeOn(RW_BY[key]);
-  const rwName = (key) => { const [k, v] = key.split(':'); if (k === 'bg') return (PBG.find(x => x[0] === v) || [, v])[1] + ' ' + I18('arka planı'); return (UI.AV3.N[k] && UI.AV3.N[k][v]) || v; };
-  // Zaman/olay başarımları ve yeni açılan ödüllerin duyurusu. kind: open | tick | lesson | lab
+  const rwName = (key) => {
+    const [k, v] = key.split(':');
+    if (k === 'bg') return I18((PBG.find(x => x[0] === v) || [, v])[1]) + ' ' + I18('arka planı');
+    if (k === 'skin') return I18((SKINS.find(x => x[0] === v) || [, v])[1]) + ' ' + I18('teması');
+    if (k === 'frame') return I18((FRAMES.find(x => x[0] === v) || [, v])[1]) + ' ' + I18('çerçeve');
+    if (k === 'title') return I18('Unvan') + ': ' + I18((TITLES.find(x => x[0] === v) || [, v])[1]);
+    return I18((UI.AV3.N[k] && UI.AV3.N[k][v]) || v);
+  };
+  const TIER = [['Bronz', 10, '#d08a4c'], ['Gümüş', 25, '#c3cad6'], ['Altın', 60, '#ffb020'], ['Elmas', 150, '#5ef2ff']];
+  // Zaman/olay başarımları ve kazanılan rozetlerin ödülleri. kind: open | tick | lesson | lab
   function awards(kind) {
     if (!P || !S) return;
-    const d = new Date(), m = d.getMonth(), day = d.getDate(), hr = d.getHours(); S.ach = S.ach || {}; let ch = false;
+    const d = new Date(), m = d.getMonth(), day = d.getDate(), hr = d.getHours(), dow = d.getDay(); S.ach = S.ach || {}; let ch = false;
     const set = (id) => { if (!S.ach[id]) { S.ach[id] = today(); ch = true; } };
     if (m === 11 && day === 31 && hr === 23) set('yilbasi');           // 31 Aralık 23:00–00:00 arası uygulamada olmak
     if (m === 9 && day === 31) set('cadilar');
     if (kind === 'lesson') {
       if (m === 0 && day === 1) set('yeniyil');
-      if (hr < 5) set('gecekusu'); else if (hr >= 5 && hr < 8) set('erkenkus');
-      if (m === 11) { const y = d.getFullYear(); S.decL = S.decL || {}; S.decL[y] = (S.decL[y] || 0) + 1; if (S.decL[y] >= 10) set('kisruhu'); ch = true; }
+      if (m === 3 && day === 23) set('nisan23'); if (m === 4 && day === 19) set('mayis19'); if (m === 9 && day === 29) set('ekim29'); if (m === 2 && day === 14) set('pi');
+      const doy = Math.round((new Date(d.getFullYear(), m, day) - new Date(d.getFullYear(), 0, 0)) / 864e5); if (doy === 256) set('prog');
+      if (hr < 5) set('gecekusu'); else if (hr >= 5 && hr < 8) set('erkenkus'); else if (hr >= 12 && hr < 14) set('ogle');
+      const y = d.getFullYear();
+      if (m === 11) { S.decL = S.decL || {}; S.decL[y] = (S.decL[y] || 0) + 1; if (S.decL[y] >= 10) set('kisruhu'); ch = true; }
+      if (m === 6) { S.julL = S.julL || {}; S.julL[y] = (S.julL[y] || 0) + 1; if (S.julL[y] >= 20) set('yaz'); ch = true; }
+      const mon = new Date(d); mon.setDate(day - ((dow + 6) % 7)); const wk = mon.toISOString().slice(0, 10);
+      if (dow === 6) { S.wkSat = wk; ch = true; } else if (dow === 0 && S.wkSat === wk) set('hsonu');
     }
-    const earned = badges().filter(b => b[2] && RW[b[0]]).map(b => b[0]);
-    if (!S.rwSeen) { S.rwSeen = earned; save(); return; } // ilk açılış: eski kazanımları sessizce say
-    const fresh = earned.filter(n => !S.rwSeen.includes(n));
-    if (fresh.length) { S.rwSeen = S.rwSeen.concat(fresh); ch = true; }
-    if (ch) save();
-    if (fresh.length) { S.rwQ = (S.rwQ || []).concat(fresh); save(); }
+    const A = badges();
+    const fresh = A.filter(b => b[2] && !S.bdg[b[0]]);
+    if (fresh.length) {
+      let g = 0; fresh.forEach(b => { S.bdg[b[0]] = today(); g += TIER[b[4].tier][1]; });
+      S.gems += g; ch = true; _bc = null;
+      const rw = fresh.filter(b => RW[b[0]]).map(b => b[0]); if (rw.length) S.rwQ = (S.rwQ || []).concat(rw);
+      S.bdgQ = (S.bdgQ || []).concat([[fresh.length, g, fresh[0][0]]]);
+    }
+    if (ch) { save(); renderTop(); }
     flushAwards();
   }
-  // Duyurular ders, lab ya da açık pencere üstüne çıkmaz; ana ekrana dönünce birer birer gösterilir
+  // Duyurular ders, lab ya da açık pencere üstüne çıkmaz; ana ekrana dönünce gösterilir
   function flushAwards() {
-    if (!S || !S.rwQ || !S.rwQ.length) return;
+    if (!S) return;
     if (document.querySelector('.lesson, .lab-screen, .sheet, .page, .loading')) return;
+    if (S.bdgQ && S.bdgQ.length) { const q = S.bdgQ.splice(0); save(); const n = q.reduce((a, x) => a + x[0], 0), g = q.reduce((a, x) => a + x[1], 0); toast(`${IC.trophy} ${n === 1 ? esc(I18(q[0][2])) : n + ' ' + esc(I18('yeni rozet'))} · +${g} ${esc(I18('çip'))}`); }
+    if (!S.rwQ || !S.rwQ.length) return;
     const n = S.rwQ.shift(); save(); if (!RW[n]) return flushAwards();
-    celebrate(`${I18('Yeni başarım')}: ${I18(n)}`, `${I18('Açıldı')}: ${RW[n].map(k => I18(rwName(k))).join(', ')}. ${I18('Profilindeki Ödüller bölümünden kullanabilirsin.')}`, 'cheer');
+    celebrate(`${I18('Yeni başarım')}: ${I18(n)}`, `${I18('Açıldı')}: ${RW[n].map(k => rwName(k)).join(', ')}. ${I18('Başarımlar sayfasındaki Ödüller bölümünden kullanabilirsin.')}`, 'cheer');
   }
-  // Ödüller dolabı: profil arka planı seçimi + kostümlerin nasıl açılacağı
-  function rewardsSheet() {
-    const box = h(`<div><h3 style="margin:0 0 4px">${esc(I18('Ödüller'))}</h3><p class="sub" style="margin:0 0 12px">${esc(I18('Kostümler ve profil arka planları başarımlarla açılır; çiple alınmaz.'))}</p><div class="sec-title" style="margin:0 0 8px">${esc(I18('Profil arka planı'))}</div><div class="pbg-grid"></div><div class="sec-title" style="margin:16px 0 8px">${esc(I18('Kostümler'))}</div><div class="rw-list"></div></div>`);
-    const s = sheet(box);
-    PBG.forEach(([id, nm]) => {
-      const key = 'bg:' + id, own = rwOwned(key), cur = (S.pbg || 'none') === id;
-      const b = h(`<button class="pbg-it ${cur ? 'on' : ''} ${own ? '' : 'lk'}" type="button"><span class="pbg-sw pbg-${id}"></span><b>${esc(I18(nm))}</b><small>${own ? (cur ? esc(I18('Kullanılıyor')) : esc(I18('Seç'))) : IC.lock + ' ' + esc(I18(RW_BY[key]))}</small></button>`);
-      b.addEventListener('click', () => {
-        if (!own) { const bd = badges().find(x => x[0] === RW_BY[key]); return toast(`${I18(RW_BY[key])}: ${bd ? I18(bd[1]) : ''}`); }
-        S.pbg = id; save(); sndTap(); s.close(); setTimeout(() => go('me'), 150);
-      });
-      $('.pbg-grid', box).appendChild(b);
-    });
-    Object.keys(RW_BY).filter(k => !k.startsWith('bg:')).forEach(key => {
-      const [k, v] = key.split(':'), own = rwOwned(key); const bd = badges().find(x => x[0] === RW_BY[key]);
-      const prev = Object.assign(UI.avNorm(P.avatar), { [k]: v });
-      const row = h(`<div class="shop-row"><div class="si av-si">${UI.avatar(prev, 44)}</div><div style="flex:1"><b>${esc(I18(rwName(key)))}</b><p>${own ? esc(I18('Açık · avatar düzenleyicide giyebilirsin')) : esc(I18(RW_BY[key])) + ': ' + esc(bd ? I18(bd[1]) : '')}</p></div>${own ? `<button class="btn small" type="button">${esc(I18('Giy'))}</button>` : `<span class="rw-lk">${IC.lock}</span>`}</div>`);
-      const bt = $('button', row); bt && bt.addEventListener('click', () => { P.avatar = Object.assign(UI.avNorm(P.avatar), { [k]: v }); saveAcc(); if (window.CLOUD && CLOUD.pushProfile) CLOUD.pushProfile().catch(() => { }); sndWin(); toast(I18('Giyildi!')); s.close(); setTimeout(() => go('me'), 150); });
-      $('.rw-list', box).appendChild(row);
-    });
+  // Uygulama teması (koyu modda tüm yüzeyler, aydınlıkta vurgu)
+  function applySkin() {
+    const r = document.documentElement, sk = (SKINS.find(x => x[0] === (P && P.set.skin)) || SKINS[0])[2];
+    ['bg', 'bg2', 'card', 'card2', 'line', 'line2', 'sig'].forEach(k => r.style.removeProperty('--' + k));
+    if (!sk) return;
+    r.style.setProperty('--pri', sk.pri); r.style.setProperty('--pri2', sk.pri2);
+    if (r.dataset.theme !== 'light') ['bg', 'bg2', 'card', 'card2', 'line', 'line2', 'sig'].forEach(k => r.style.setProperty('--' + k, sk[k]));
+    const mt = document.querySelector('meta[name=theme-color]'); if (mt && r.dataset.theme !== 'light') mt.content = sk.bg;
   }
   const avOwned = (k, v) => (!avPrice(k, v) || (S.unlock || []).includes(k + ':' + v)) && rwOwned(k + ':' + v);
   function avBuy(k, v, done) {
@@ -538,46 +609,53 @@
       S.gems -= it[3]; S.unlock = (S.unlock || []).concat(k + ':' + v); save(); renderTop(); sndWin(); toast(I18('Açıldı!')); done && done();
     });
   }
+  /* Robot atölyesi: robot yoldaşı parça parça kurulur. Seçenekler yazıyla değil, robotun o parçayla küçük önizlemesiyle gösterilir. */
   function avatarBuilder(a, onChange) {
     const V = UI.AV3; Object.assign(a, UI.avNorm(a));
-    AV_SHOP.forEach(([k, v]) => { if (a[k] === v && !avOwned(k, v)) S.unlock = (S.unlock || []).concat(k + ':' + v); });
-    const el = h(`<div class="avb"><div class="avb-prev"><div class="avb-stage"></div><p class="avb-hint">Döndürmek için sürükle · el sallaması için dokun</p></div><div class="avb-tabs" role="tablist"></div><div class="avb-opts"></div></div>`);
-    const live = UI.avatarLive($('.avb-stage', el), a, 220, { full: true, label: avDesc(a) });
-    const rot = h(`<div class="avb-rot"><button class="btn small ghost" type="button" aria-label="${esc(I18('Sola döndür'))}">${IC.back}</button><button class="btn small ghost" type="button" aria-label="${esc(I18('El salla'))}">👋</button><button class="btn small ghost" type="button" aria-label="${esc(I18('Sağa döndür'))}">${IC.next}</button></div>`);
-    const rb = $$('button', rot); rb[0].addEventListener('click', () => live.rotate(-.6)); rb[1].addEventListener('click', () => live.wave()); rb[2].addEventListener('click', () => live.rotate(.6));
+    // Sahip olunmayan (çipli ya da başarımla açılan) parça takılıysa varsayılana döner; ücretsiz açılmaz
+    Object.keys(UI.defaultAvatar()).forEach(k => { if (k !== 'v' && k !== 'bg' && !avOwned(k, a[k])) a[k] = UI.defaultAvatar()[k]; });
+    const el = h(`<div class="avb"><div class="avb-prev"><div class="avb-plat"><div class="avb-stage"></div></div><p class="avb-hint">${esc(I18('Döndürmek için sürükle · el sallaması için dokun'))}</p></div><div class="avb-tabs" role="tablist"></div><div class="avb-opts"></div></div>`);
+    const live = UI.avatarLive($('.avb-stage', el), a, 230, { full: true, label: avDesc(a) });
+    const rot = h(`<div class="avb-rot"><button class="btn small ghost" type="button" aria-label="${esc(I18('Sola döndür'))}">${IC.back}</button><button class="btn small ghost" type="button" aria-label="${esc(I18('El salla'))}">👋</button><button class="btn small ghost rnd" type="button">${IC.shuffle} ${esc(I18('Rastgele'))}</button><button class="btn small ghost" type="button" aria-label="${esc(I18('Sağa döndür'))}">${IC.next}</button></div>`);
+    const rb = $$('button', rot); rb[0].addEventListener('click', () => live.rotate(-.6)); rb[1].addEventListener('click', () => live.wave()); rb[3].addEventListener('click', () => live.rotate(.6));
     $('.avb-prev', el).insertBefore(rot, $('.avb-hint', el));
     const draw = () => { live.update(a); $('.avb-stage', el).setAttribute('aria-label', avDesc(a)); onChange && onChange(a); };
     const sw = (c, ring) => `<i class="${ring ? 'ring' : ''}" style="background:${c}"></i>`;
-    const nm = (k) => (v) => `<em>${esc(V.N[k][v])}</em>`;
+    const FULL = { body: 1, move: 1, arms: 1, extra: 1, deco: 1 };
+    const pic = (k) => (v) => `${UI.avatar(Object.assign({}, a, { [k]: v }), 58, !!FULL[k])}<em>${esc(I18(V.N[k][v]))}</em>`;
     const TABS = [
-      ['Yüz', [['Ten', 'skin', V.skin, (c) => sw(c, 1)], ['Göz', 'eyes', V.eyes, nm('eyes')], ['Göz rengi', 'eyeC', V.eyeC, (c) => sw(c, 1)], ['Kaş', 'brows', V.brows, nm('brows')], ['İfade', 'face', V.face, nm('face')], ['Sakal', 'beard', V.beard, nm('beard')]]],
-      ['Saç', [['Saç modeli', 'hair', V.hair, nm('hair')], ['Saç rengi', 'hairC', V.hairC, (c) => sw(c, 1)]]],
-      ['Kıyafet', [['Kıyafet', 'outfit', V.outfit, nm('outfit')], ['Kıyafet rengi', 'outfitC', V.outfitC, (c) => sw(c, 1)]]],
-      ['Aksesuar', [['Gözlük ve diğerleri', 'acc', V.acc, nm('acc')], ['Başlık', 'hat', V.hat, nm('hat')]]],
-      ['Zemin', [['Zemin rengi', 'bg', V.bg, (c) => sw(c)]]]
+      ['Gövde', IC.robot, [['Gövde', 'body', V.body, pic('body')], ['Hareket', 'move', V.move, pic('move')], ['Kollar', 'arms', V.arms, pic('arms')], ['Göğüs çıkartması', 'deco', V.deco, pic('deco')]]],
+      ['Kafa', IC.chip, [['Kafa', 'head', V.head, pic('head')], ['Anten', 'ant', V.ant, pic('ant')]]],
+      ['Yüz', IC.sparkle, [['LED ifade', 'face', V.face, pic('face')], ['LED rengi', 'faceC', V.faceC, (c) => sw(c, 1)]]],
+      ['Renk', IC.wand, [['Ana renk', 'c1', V.c1, (c) => sw(c, 1)], ['Vurgu rengi', 'c2', V.c2, (c) => sw(c, 1)], ['Zemin', 'bg', V.bg, (c) => sw(c)]]],
+      ['Aksesuar', IC.crown, [['Başlık', 'hat', V.hat, pic('hat')], ['Ek parça', 'extra', V.extra, pic('extra')]]]
     ];
     let tab = 0;
     const row = (label, key, vals, render) => {
-      const r = h(`<div class="avb-row"><span>${label}</span><div class="avb-sw"></div></div>`);
+      const big = render.length && vals.some(v => typeof v === 'string' && v[0] !== '#');
+      const r = h(`<div class="avb-row"><span>${esc(I18(label))}</span><div class="avb-sw${big ? ' pics' : ''}"></div></div>`);
       vals.forEach((v, i) => {
         const val = typeof a[key] === 'number' ? i : v;
-        const lk = !avOwned(key, val);
-        const b = h(`<button type="button" class="${a[key] === val ? 'on' : ''}${lk ? ' lk' : ''}" aria-label="${esc(I18(label))}${lk ? ' · ' + esc(I18('kilitli')) + ', ' + (avPrice(key, val) ? avPrice(key, val) + ' ' + esc(I18('çip')) : esc(I18('Başarımla açılır'))) : ''}" aria-pressed="${a[key] === val}">${render(v, i)}${lk ? `<b class="lk-b${avPrice(key, val) ? '' : ' ach'}">${IC.lock}${avPrice(key, val) || IC.crown}</b>` : ''}</button>`);
-        b.addEventListener('click', () => { if (!rwOwned(key + ':' + val)) { const bd = badges().find(x => x[0] === RW_BY[key + ':' + val]); return toast(`${I18('Başarımla açılır')} · ${I18(RW_BY[key + ':' + val])}: ${bd ? I18(bd[1]) : ''}`); } if (!avOwned(key, val)) return avBuy(key, val, build); a[key] = val; $$('button', r).forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); draw(); sndTap(); });
+        const lk = !avOwned(key, val); const price = avPrice(key, val);
+        const b = h(`<button type="button" class="${a[key] === val ? 'on' : ''}${lk ? ' lk' : ''}" aria-label="${esc(I18(label))}: ${esc(I18((V.N[key] || {})[v] || (V.N[key] || {})[i] || String(i + 1)))}${lk ? ' · ' + esc(I18('kilitli')) + ', ' + (price ? price + ' ' + esc(I18('çip')) : esc(I18('Başarımla açılır'))) : ''}" aria-pressed="${a[key] === val}">${render(v, i)}${lk ? `<b class="lk-b${price ? '' : ' ach'}">${IC.lock}${price || IC.crown}</b>` : ''}</button>`);
+        b.addEventListener('click', () => {
+          if (!rwOwned(key + ':' + val)) { const bd = badges().find(x => x[0] === RW_BY[key + ':' + val]); return toast(`${I18('Başarımla açılır')} · ${I18(RW_BY[key + ':' + val])}: ${bd ? I18(bd[1]) : ''}`); }
+          if (!avOwned(key, val)) return avBuy(key, val, build);
+          a[key] = val; draw(); sndTap(); build();
+        });
         $('.avb-sw', r).appendChild(b);
       });
       $('.avb-opts', el).appendChild(r);
     };
-    const build = () => { $('.avb-opts', el).innerHTML = ''; TABS[tab][1].forEach(x => row(...x)); $$('.avb-tabs button', el).forEach((b, i) => { b.classList.toggle('on', i === tab); b.setAttribute('aria-selected', i === tab); }); };
-    TABS.forEach(([t], i) => { const b = h(`<button type="button" role="tab">${t}</button>`); b.addEventListener('click', () => { tab = i; build(); sndTap(); }); $('.avb-tabs', el).appendChild(b); });
-    const rnd = h(`<button class="btn small ghost" type="button" style="margin-top:6px">${IC.shuffle} Rastgele</button>`);
-    rnd.addEventListener('click', () => {
+    const build = () => { const y = $('.avb-opts', el).scrollTop; $('.avb-opts', el).innerHTML = ''; TABS[tab][2].forEach(x => row(...x)); $('.avb-opts', el).scrollTop = y; $$('.avb-tabs button', el).forEach((b, i) => { b.classList.toggle('on', i === tab); b.setAttribute('aria-selected', i === tab); }); };
+    TABS.forEach(([t, ic], i) => { const b = h(`<button type="button" role="tab">${ic}<span>${esc(I18(t))}</span></button>`); b.addEventListener('click', () => { tab = i; build(); sndTap(); }); $('.avb-tabs', el).appendChild(b); });
+    $('.rnd', rot).addEventListener('click', () => {
       const R = Math.random, p = (arr) => Math.floor(R() * arr.length), pv = (arr) => arr[p(arr)];
-      Object.assign(a, { bg: p(V.bg), skin: p(V.skin), hair: pv(V.hair), hairC: p(V.hairC), eyeC: p(V.eyeC), eyes: pv(V.eyes), brows: pv(V.brows), face: pv(V.face), outfit: pv(V.outfit), outfitC: p(V.outfitC), acc: R() < .55 ? 'none' : pv(V.acc), hat: R() < .6 ? 'none' : pv(V.hat), beard: R() < .75 ? 'none' : pv(V.beard) });
-      ['hair', 'hairC', 'outfit', 'acc', 'hat'].forEach(k => { if (!avOwned(k, a[k])) a[k] = UI.defaultAvatar()[k]; });
+      Object.assign(a, { bg: p(V.bg), body: pv(V.body), head: pv(V.head), face: pv(V.face), faceC: p(V.faceC), ant: pv(V.ant), arms: pv(V.arms), move: pv(V.move), c1: p(V.c1), c2: p(V.c2), deco: R() < .5 ? 'none' : pv(V.deco), hat: R() < .65 ? 'none' : pv(V.hat), extra: R() < .6 ? 'none' : pv(V.extra) });
+      if (a.c2 === a.c1) a.c2 = (a.c1 + 3) % V.c2.length;
+      Object.keys(UI.defaultAvatar()).forEach(k => { if (k !== 'v' && !avOwned(k, a[k])) a[k] = UI.defaultAvatar()[k]; });
       build(); draw(); live.wave(); sndTap();
     });
-    $('.avb-prev', el).appendChild(rnd);
     build(); onChange && onChange(a);
     return el;
   }
@@ -844,7 +922,7 @@
         u.addEventListener('input', () => { touched = true; u.value = u.value.toLowerCase().replace(/\s/g, ''); D.username = u.value; check(); });
         check(); setTimeout(() => n.focus(), 250);
       } else if (st === 'avatar') {
-        body.appendChild(h(ask('happy', `${esc(D.name.trim() || '')}${D.name.trim() ? ', a' : 'A'}vatarını oluştur. Sonra istediğin zaman değiştirebilirsin.`)));
+        body.appendChild(h(ask('happy', `${esc(D.name.trim() || '')}${D.name.trim() ? ', r' : 'R'}obot yoldaşını kur. Parçaları istediğin zaman değiştirebilirsin.`)));
         body.appendChild(avatarBuilder(D.avatar));
       } else if (st === 'age') {
         body.appendChild(h(ask('happy', 'Kaç yaşındasın?')));
@@ -896,7 +974,8 @@
       } else if (st === 'consent') {
         const f = h(`<div>${ask('think', 'Son adım: birkaç onay.')}
           <div class="kvkk"><b>Gizlilik özeti</b><ul><li>Hesabında adın, kullanıcı adın, avatarın, e-postan ve ilerlemen saklanır (Supabase, AB/Frankfurt).</li><li>Adın, kullanıcı adın, avatarın ve lig XP’n diğer kullanıcılara görünür; e-postan görünmez.</li><li>Reklam ya da analiz servisi yok.</li><li>Hesabını istediğin an Profil → Hesabım → Hesabımı sil ile tamamen silebilirsin.</li></ul></div>
-          <label class="ck"><input type="checkbox" id="f-ok"><span><a class="link" style="min-height:0;padding:0" href="kosullar.html" target="_blank" rel="noopener">Kullanım koşullarını</a> ve <a class="link" style="min-height:0;padding:0" href="gizlilik.html" target="_blank" rel="noopener">gizlilik politikasını</a> okudum, kabul ediyorum.</span></label></div>`);
+          <p class="sub" style="margin:10px 0 12px">Kişisel verilerinin nasıl işlendiğini <a class="link" style="min-height:0;padding:0" href="gizlilik.html" target="_blank" rel="noopener">KVKK Aydınlatma Metni</a>’nde anlattık. Bu metin bilgilendirme amaçlıdır; onay gerektirmez.</p>
+          <label class="ck"><input type="checkbox" id="f-ok"><span><a class="link" style="min-height:0;padding:0" href="kosullar.html" target="_blank" rel="noopener">Kullanım koşullarını</a> okudum ve kabul ediyorum.</span></label></div>`);
         body.appendChild(f);
         const a2 = $('#f-ok', f); a2.checked = D.ok;
         a2.addEventListener('change', () => { D.ok = a2.checked; upd(); });
@@ -1150,8 +1229,8 @@
     mk(IC.shuffle, 'Karışık tekrar', 'Bitirdiğin derslerden', () => startReview('mix'), !doneHere);
     if (window.GLOSSARY && GLOSSARY[tr.id]) mk(IC.gloss, 'Sözlük', `${GLOSSARY[tr.id].length} ${I18('temel terim')}`, () => glossarySheet(tr.id), false);
     if (tr.id === 'sql') { mk(IC.db, 'Veritabanları', `${SQ.WORLDS.length} dünya: okul, hastane, banka…`, () => go('term'), false); }
-    else if (tr.lang === 'robot') { mk(IC.rocket, 'Projeler', `${tr.units.length} mini proje`, () => go('labs'), false); mk(IC.robot, 'Robot atölyesi', 'Serbest harita', () => go('term'), false); }
-    else { mk(IC.rocket, 'Projeler', `${tr.units.length} mini proje`, () => go('labs'), false); mk(IC.term, 'Konsol', CON(tr.lang) ? 'Serbest ' + tr.name : 'Canlı önizleme', () => go('term'), false); }
+    else if (tr.lang === 'robot') { mk(IC.flag, 'Lablar', `${tlabsOf(tr.id).length} ${I18('lab')} · 5 ${I18('seviye')}`, () => go('labs'), false); mk(IC.robot, 'Robot atölyesi', 'Serbest harita', () => go('term'), false); }
+    else { mk(IC.flag, 'Lablar', tlabsOf(tr.id).length ? `${tlabsOf(tr.id).length} ${I18('lab')} · 5 ${I18('seviye')}` : `${tr.units.length} mini proje`, () => go('labs'), false); mk(IC.term, 'Konsol', CON(tr.lang) ? 'Serbest ' + tr.name : 'Canlı önizleme', () => go('term'), false); }
     let idx = 0;
     tr.units.forEach((u, ui) => {
       const doneN = u.lessons.filter(l => S.done[l.id]).length; const uc = u.color || tr.color;
@@ -1384,10 +1463,56 @@
   }
   // HTML / CSS / Python kod alıştırması
   let L0 = null;
-  function consoleHTML(r, title) {
+  /* Program girdi isteyince açılan küçük pencere (uygulama temasında). Değer ya da (durdurulursa) null döner. */
+  const INP_SITE = {
+    python: /(\b(?:int|float)\s*\(\s*)?\binput\s*\(/g,
+    js: /(\b(?:Number|parseInt|parseFloat)\s*\(\s*|\+\s*)?\bprompt\s*\(/g,
+    cs: /(\b(?:int|double|decimal|float|long|short)\s*\.\s*(?:Try)?Parse\s*\(\s*|\bConvert\s*\.\s*To(?:Int\d+|Double|Decimal|Single)\s*\(\s*)?\bConsole\s*\.\s*ReadLine\s*\(/g
+  };
+  function inputKind(code, lang, idx) { // 'num' | 'text' (yaklaşık: kaynaktaki girdi çağrılarına bakar)
+    const re = INP_SITE[lang]; if (!re) return 'text'; re.lastIndex = 0;
+    const sites = []; let m; while ((m = re.exec(String(code)))) sites.push(!!m[1]);
+    if (!sites.length) return 'text';
+    if (sites.every(x => x)) return 'num'; if (sites.every(x => !x)) return 'text';
+    return !/\b(for|while|foreach)\b/.test(code) && idx < sites.length && sites[idx] ? 'num' : 'text';
+  }
+  function askInput(promptText, opt) {
+    opt = opt || {};
+    return new Promise((resolve) => {
+      const num = opt.kind === 'num';
+      const q = String(promptText || '').trim();
+      const bg = h('<div class="inp-bg"></div>');
+      const win = h(`<div class="inp-win" role="dialog" aria-modal="true" aria-labelledby="inpq">
+        <div class="inp-head">${IC.code}<b>${esc(I18('Program girdi bekliyor'))}</b><span class="inp-n">${opt.n ? '#' + (opt.n + 1) : ''}</span></div>
+        <div class="inp-q" id="inpq">${q ? `<span class="notr">${esc(q)}</span>` : esc(I18(num ? 'Bir sayı gir' : 'Bir değer gir'))}</div>
+        <label class="inp-field"><span class="inp-caret">›</span><input class="inp-v" type="text" ${num ? 'inputmode="decimal"' : ''} autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-label="${esc(I18('Girdi'))}" maxlength="500"></label>
+        <p class="inp-hint">${esc(I18(num ? 'Bu girdi sayı olarak kullanılıyor.' : 'Yazıp Gönder’e dokun ya da Enter’a bas.'))}</p>
+        <div class="inp-act"><button class="btn ghost st" type="button">${IC.x} ${esc(I18('Durdur'))}</button><button class="btn ok" type="button">${IC.play} ${esc(I18('Gönder'))}</button></div></div>`);
+      document.body.append(bg, win);
+      let done = false, val = null;
+      const end = (v) => { if (done) return; done = true; bg.remove(); win.remove(); resolve(v); };
+      pushLayer(() => end(val));
+      const inp = $('.inp-v', win);
+      const send = () => { if (done) return; val = inp.value; closeTop(); };
+      $('.ok', win).addEventListener('click', send);
+      $('.st', win).addEventListener('click', closeTop);
+      bg.addEventListener('click', () => inp.focus());
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); send(); } else if (e.key === 'Escape') { e.preventDefault(); closeTop(); } });
+      setTimeout(() => { try { inp.focus(); } catch (e) { } }, 30);
+    });
+  }
+  // Etkileşimli çalıştırma: çıktıyı canlı gösterir, girdi isteyince pencereyi açar
+  async function runLive(lang, code, out) {
+    out.innerHTML = '<div class="running">…</div>';
+    const r = await CODE.live(lang, code, (p, part, n) => { out.innerHTML = consoleHTML(part, 'Çalışıyor', true); return askInput(p, { kind: inputKind(code, lang, n), n }); });
+    out.innerHTML = consoleHTML(r);
+    return r;
+  }
+  function consoleHTML(r, title, waiting) {
     const body = r ? esc(r.console || r.out || '') : '';
-    const lg = (L0 && L0.lang) || curTrack().lang; const err = r && !r.ok ? `<span class="err">${esc(r.timeout ? r.error : lg === 'python' ? CODE.pyError(r.error) : String(r.error || ''))}</span>` : '';
-    return `<div class="console"><div class="cb"><span>${esc(I18(title || 'Çıktı'))}</span><span>${r && r.ok ? '✓' : r ? '✗' : ''}</span></div><pre>${body || (err ? '' : `<span class="dimc">${esc(I18('(çıktı yok)'))}</span>`)}${err}</pre></div>`;
+    const lg = (L0 && L0.lang) || curTrack().lang; const err = r && !r.ok ? `<span class="err">${r.timeout ? esc(r.error) : lg === 'python' ? esc(CODE.pyError(r.error)) : CODE.errText(lg, r.error)}</span>` : '';
+    const stop = r && r.stopped ? `<span class="dimc">${esc(I18('(program durduruldu)'))}</span>` : '';
+    return `<div class="console${waiting ? ' wait' : ''}"><div class="cb"><span>${esc(I18(title || 'Çıktı'))}</span><span>${waiting ? '…' : r && r.ok && !r.stopped ? '✓' : r ? '✗' : ''}</span></div><pre>${body}${waiting ? '<span class="cur"></span>' : ''}${!body && !err && !waiting && !stop ? `<span class="dimc">${esc(I18('(çıktı yok)'))}</span>` : ''}${err}${stop}</pre></div>`;
   }
   function codeExercise(L, e, lang) {
     const B = L.body;
@@ -1395,27 +1520,23 @@
     if (lang === 'css' && e.html) B.appendChild(h(`<details class="html-ref"><summary>${esc(I18('HTML işaretlemesini göster'))}</summary><pre class="codeblock" style="margin-top:0">${UI.hlLang(e.html.replace(/></g, '>\n<'), 'html')}</pre></details>`));
     const host = h('<div></div>'); B.appendChild(host);
     const out = h('<div></div>'); const hintBox = h('<div></div>');
-    let pv = null, timer = null, inputsBox = null;
+    let pv = null, timer = null;
     const refresh = () => { if (!pv) return; clearTimeout(timer); timer = setTimeout(() => CODE.preview($('iframe', pv), lang, ed.get(), e.html), 250); };
     const ed = editor(host, e.starter || '', { lang, min: 120, onChange: (v) => { L.btn.disabled = !v.trim(); refresh(); }, onRun: () => run() });
     const tools = h(`<div class="ed-tools">${CON(lang) ? `<button class="btn small sig run" type="button">${IC.play} Çalıştır</button>` : ''}<button class="btn small ghost hb" type="button">${IC.bulb} İpucu</button><button class="btn small ghost sb" type="button">${IC.eye} Çözümü gör</button>${e.starter ? `<button class="btn small ghost rs" type="button">${IC.reset} Baştan</button>` : ''}</div>`);
     B.append(tools);
     if (CON(lang)) {
-      const ins = (e.runs && e.runs[0]) || [];
-      inputsBox = h(`<div class="inputs" ${ins.length ? '' : 'hidden'}><label>${esc(I18(lang === 'js' ? 'Girdiler (her satır bir prompt())' : lang === 'cs' ? 'Girdiler (her satır bir Console.ReadLine())' : 'Girdiler (her satır bir input())'))}</label><textarea spellcheck="false" autocapitalize="off">${esc(ins.join('\n'))}</textarea></div>`);
-      B.appendChild(inputsBox);
-      if (/input\s*\(/.test(e.sol)) inputsBox.hidden = false;
     } else {
       pv = h(`<div class="preview-wrap"><div class="preview-bar"><i></i><i></i><i></i><span>${esc(I18('Canlı önizleme'))}</span></div><iframe class="preview" title="Önizleme"></iframe></div>`);
       B.appendChild(pv); CODE.preview($('iframe', pv), lang, ed.get(), e.html);
     }
     B.append(hintBox, out);
+    let busy = false;
     const run = async () => {
       if (!CON(lang)) return refresh();
-      out.innerHTML = '<div class="running">…</div>';
-      const inputs = inputsBox ? $('textarea', inputsBox).value.split('\n').filter((x, k, a) => k < a.length - 1 || x !== '') : [];
-      const r = await CODE.run(lang, ed.get(), inputs); S.codeRuns = (S.codeRuns || 0) + 1; quest('runs', 1); save();
-      out.innerHTML = consoleHTML(r);
+      if (busy) return; busy = true; const rb2 = $('.run', tools); if (rb2) rb2.disabled = true;
+      try { await runLive(lang, ed.get(), out); S.codeRuns = (S.codeRuns || 0) + 1; quest('runs', 1); save(); }
+      finally { busy = false; if (rb2) rb2.disabled = false; }
     };
     const rb = $('.run', tools); rb && rb.addEventListener('click', run);
     $('.hb', tools).addEventListener('click', () => {
@@ -1558,8 +1679,9 @@
     let xp = L.practice ? 5 : 10 + (L.mistakes === 0 ? 5 : 0); xp += comboBonus;
     let gems = L.practice ? 2 : 5 + (L.mistakes === 0 ? 5 : 0);
     let quizScore = null;
-    if (L.l.project) { const first = !S.projDone[L.l.id]; xp = first ? 25 + (L.mistakes === 0 ? 10 : 0) : 8; gems = first ? 30 : 3; S.projDone[L.l.id] = { at: Date.now(), acc }; quest('lab', 1); }
-    const wasNew = !L.practice;
+    if (L.l.tlab) { S.tlabs = S.tlabs || {}; const first = !S.tlabs[L.l.id]; const pts = TLAB_PTS[L.l.level] || 20; xp = first ? pts + (L.mistakes === 0 ? 10 : 0) : 8; gems = first ? Math.round(pts * .8) : 3; S.tlabs[L.l.id] = { at: Date.now(), acc }; quest('lab', 1); }
+    else if (L.l.project) { const first = !S.projDone[L.l.id]; xp = first ? 25 + (L.mistakes === 0 ? 10 : 0) : 8; gems = first ? 30 : 3; S.projDone[L.l.id] = { at: Date.now(), acc }; quest('lab', 1); }
+    const wasNew = !L.practice && !L.l.tlab;
     if (S.resume && S.resume.l === L.l.id) S.resume = null;
     if (wasNew) { S.done[L.l.id] = { at: Date.now(), acc }; } else if (!L.review && !L.l.project && S.done[L.l.id]) { S.done[L.l.id].acc = Math.max(S.done[L.l.id].acc || 0, acc); delete S.done[L.l.id].skipped; }
     if (L.mistakes === 0) { S.perfect++; quest('perfect', 1); }
@@ -1568,7 +1690,7 @@
     const unitDone = wasNew && L.u.lessons && L.u.lessons.length && L.u.lessons.every(x => S.done[x.id]);
     if (unitDone) { S.gems += 20; save(); }
     L.body.innerHTML = `<div class="done-screen"><div class="q3d" style="margin:0 auto">${UI.mascot(L.mistakes ? 'happy' : 'cheer', 130)}</div>
-      <div class="big">${L.l.quiz ? `Quiz: ${quizScore}/${graded}` : L.l.project ? I18('Proje tamamlandı!') : L.review ? 'Tekrar tamam!' : L.practice ? 'Pratik tamam!' : unitDone ? 'Seviye tamamlandı!' : 'Ders tamamlandı!'}</div><p class="sub">${esc(LT(L.l.title))}${L.gotHeart ? ' · +1 enerji' : ''}${unitDone ? ' · ' + I18('ünite ödülü +20 çip') + (L.u.project && !S.projDone[L.u.project.id] ? ' · ' + I18('proje açıldı') : '') : ''}</p>
+      <div class="big">${L.l.quiz ? `Quiz: ${quizScore}/${graded}` : L.l.tlab ? I18('Lab tamamlandı!') : L.l.project ? I18('Proje tamamlandı!') : L.review ? 'Tekrar tamam!' : L.practice ? 'Pratik tamam!' : unitDone ? 'Seviye tamamlandı!' : 'Ders tamamlandı!'}</div><p class="sub">${esc(LT(L.l.title))}${L.gotHeart ? ' · +1 enerji' : ''}${unitDone ? ' · ' + I18('ünite ödülü +20 çip') + (L.u.project && !S.projDone[L.u.project.id] ? ' · ' + I18('proje açıldı') : '') : ''}</p>
       <div class="done-stats"><div style="--c:var(--gold)"><b>XP</b><span>+${xp}</span></div><div style="--c:var(--good)"><b>${esc(I18('DOĞRULUK'))}</b><span>${pct(acc)}</span></div><div style="--c:var(--sig)"><b>${esc(I18('ÇİP'))}</b><span>+${gems}</span></div><div style="--c:var(--violet)"><b>${esc(I18('SÜRE'))}</b><span>${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}</span></div></div>
       ${L.maxCombo >= 3 ? `<p class="sub">En uzun serin: ${L.maxCombo} doğru${comboBonus ? ` (+${comboBonus} XP bonus)` : ''}</p>` : ''}${L.hints ? `<p class="sub" style="font-size:13px">${L.hints} kez ipucu kullandın.</p>` : ''}</div>`;
     quatro($('.q3d', L.body), { size: 170, mood: 'cheer', cheer: true });
@@ -1596,7 +1718,53 @@
       choices: (i) => (en && en.choices && lab.tasks[i].choices) ? en.choices : lab.tasks[i].choices
     };
   }
-  function viewLabs(v) { if (curTrack().id !== 'sql') return viewProjects(v); return viewSqlLabs(v); }
+  function viewLabs(v) { const id = curTrack().id; if (id === 'sql') return viewSqlLabs(v); if (CODE.TLABS && CODE.TLABS[id]) return viewTrackLabs(v); return viewProjects(v); }
+  /* ---------- Alan labları: her alanda 5 seviye × 5 lab; her lab kendi senaryosu olan çok adımlı bir görev ----------
+     Lab, ders motorunda oynatılır (alıştırmalar o alanın denetleyicisiyle kontrol edilir). Bir seviye, önceki seviyeden
+     3 lab bitince ya da o alanın önceki seviyesindeki dersler tamamlanınca açılır. */
+  const TLAB_PTS = [20, 30, 45, 60, 80];
+  function tlabsOf(id) { return (window.CODE && CODE.TLABS && CODE.TLABS[id]) || []; }
+  const tlabDone = (lab) => !!(S.tlabs && S.tlabs[lab.id]);
+  const tlabPoints = () => Object.keys(CODE.TLABS || {}).reduce((s, id) => s + tlabsOf(id).filter(tlabDone).reduce((a, l) => a + TLAB_PTS[l.level], 0), 0);
+  function tlabOpen(tr, lv) {
+    if (lv === 0) return true;
+    const prev = tlabsOf(tr.id).filter(l => l.level === lv - 1).filter(tlabDone).length;
+    const u = tr.units[lv - 1]; const unitDone = u && u.lessons.every(l => S.done[l.id]);
+    return prev >= 3 || unitDone;
+  }
+  function viewTrackLabs(v) {
+    const tr = curTrack(); const labs = tlabsOf(tr.id); const done = labs.filter(tlabDone);
+    const pts = done.reduce((a, l) => a + TLAB_PTS[l.level], 0);
+    const w = h(`<div class="wrap"><div class="kicker">${esc(tr.name)}</div><div class="h1">${esc(I18('Lablar'))}</div><p class="sub">${esc(I18('Her lab kendi senaryosu olan gerçek bir görev. 5 seviye, her seviyede 5 lab. Bir seviyeyi açmak için önceki seviyeden 3 lab bitir ya da o seviyenin derslerini tamamla.'))}</p>
+      <div class="lab-sum card"><div><b>${pts}</b><span>${esc(I18('lab puanı'))}</span></div><div><b>${done.length}/${labs.length}</b><span>${esc(I18('tamamlanan lab'))}</span></div><div><b>${trackDone(tr.id)}</b><span>${esc(I18('bitirilen ders'))}</span></div></div></div>`);
+    LVN.forEach((name, lv) => {
+      const list = labs.filter(l => l.level === lv); if (!list.length) return;
+      const open = tlabOpen(tr, lv); const n = list.filter(tlabDone).length;
+      w.appendChild(h(`<div class="tlab-head" style="--c:${(tr.units[lv] && tr.units[lv].color) || tr.color}"><b>${esc(I18('Seviye'))} ${lv + 1} · ${esc(I18(name))}</b><small>${n}/${list.length}${open ? '' : ' · ' + esc(I18('kilitli'))}</small></div>`));
+      list.forEach(lab => {
+        const d = tlabDone(lab);
+        const b = h(`<button class="lab-card${open ? '' : ' locked'}" style="--c:${lab.color || tr.color}" type="button"><div class="lab-ico">${open ? (IC[lab.icon] || IC.flag) : IC.lock}</div><div style="flex:1"><div class="lv">${esc(I18(name))} · ${TLAB_PTS[lv]} ${esc(I18('puan'))} · ${lab.ex.filter(e => e.t !== 'info').length} ${esc(I18('görev'))}${d ? ' · ' + esc(I18('TAMAMLANDI')) : ''}</div><h3>${esc(LT(lab.title))}</h3><p class="sub" style="margin:2px 0 0;font-size:13px">${esc(LT(lab.story))}</p></div></button>`);
+        b.addEventListener('click', () => { if (!open) return toast(I18('Bu seviyeyi açmak için önceki seviyeden 3 lab bitir ya da o seviyenin derslerini tamamla.')); startTrackLab(tr, lab); });
+        w.appendChild(b);
+      });
+    });
+    const ps = tr.units.map((u, ui) => ({ u, ui, p: u.project })).filter(x => x.p);
+    if (ps.length) {
+      w.appendChild(h(`<div class="tlab-head" style="--c:${tr.color}"><b>${esc(I18('Projeler'))}</b><small>${ps.filter(x => S.projDone[x.p.id]).length}/${ps.length}</small></div>`));
+      ps.forEach(({ u, ui, p }) => {
+        const open = u.lessons.every(l => S.done[l.id]); const d = S.projDone[p.id];
+        const b = h(`<button class="lab-card" style="--c:${u.color || tr.color}" type="button"><div class="lab-ico">${open ? IC.rocket : IC.lock}</div><div style="flex:1"><div class="lv">${esc(I18('Seviye'))} ${ui + 1} · ${p.ex.length} ${esc(I18('adım'))}${d ? ' · ' + esc(I18('TAMAMLANDI')) : open ? '' : ' · ' + esc(I18('KİLİTLİ'))}</div><h3>${esc(LT(p.title))}</h3></div></button>`);
+        b.addEventListener('click', () => { if (!open) return toast('Projeyi açmak için seviyenin derslerini bitir.'); startProject(u, p); });
+        w.appendChild(b);
+      });
+    }
+    v.appendChild(w);
+  }
+  function startTrackLab(tr, lab) {
+    if (isGuest()) { requireAccount(I18('Lablar hesabı olan kullanıcılara açık. Ücretsiz hesap oluştur; ilerlemen yeni hesabına taşınır.')); return; }
+    const l = Object.assign({}, lab, { tlab: true, project: true });
+    startLesson({ id: 'tlab', color: lab.color || tr.color, lessons: [], title: lab.title }, l, 'project');
+  }
   function viewProjects(v) {
     const tr = curTrack(); const ps = tr.units.map((u, ui) => ({ u, ui, p: u.project })).filter(x => x.p);
     const doneN = ps.filter(x => S.projDone[x.p.id]).length;
@@ -1904,7 +2072,9 @@
   const PG_START = {
     html: '<!DOCTYPE html>\n<html lang="tr">\n<head>\n  <title>Benim sayfam</title>\n  <style>\n    body { font-family: sans-serif; }\n    h1 { color: #7c5cff; }\n  </style>\n</head>\n<body>\n  <h1>Merhaba!</h1>\n  <p>Burada istediğini dene.</p>\n</body>\n</html>',
     css: '.kart {\n  max-width: 280px;\n  padding: 20px;\n  border-radius: 16px;\n  background: #fff8ef;\n  border: 1px solid #e5d5c5;\n}\n.btn {\n  display: inline-block;\n  padding: 10px 18px;\n  border-radius: 8px;\n  background: #c2410c;\n  color: white;\n  text-decoration: none;\n}',
-    python: '# Python konsolu: istediğini dene\nad = input("Adın ne? ")\nfor i in range(3):\n    print(f"{i + 1}. Merhaba {ad}!")'
+    python: '# Python konsolu: istediğini dene\nad = input("Adın ne? ")\nyas = int(input("Kaç yaşındasın? "))\nfor i in range(3):\n    print(f"{i + 1}. Merhaba {ad}!")\nprint(f"10 yıl sonra {yas + 10} yaşında olacaksın.")',
+    js: '// JavaScript konsolu: istediğini dene\nconst ad = prompt("Adın ne?");\nconst yas = Number(prompt("Kaç yaşındasın?"));\nfor (let i = 1; i <= 3; i++) {\n  console.log(`${i}. Merhaba ${ad}!`);\n}\nconsole.log(`10 yıl sonra ${yas + 10} yaşında olacaksın.`);',
+    cs: '// C# konsolu: istediğini dene\nConsole.Write("Adın ne? ");\nstring ad = Console.ReadLine();\nConsole.Write("Kaç yaşındasın? ");\nint yas = int.Parse(Console.ReadLine());\nfor (int i = 1; i <= 3; i++)\n{\n    Console.WriteLine($"{i}. Merhaba {ad}!");\n}\nConsole.WriteLine($"10 yıl sonra {yas + 10} yaşında olacaksın.");'
   };
   const PG_HTML = '<div class="kart"><h2>Latte</h2><p class="fiyat">75 TL</p><a class="btn" href="#">Sipariş ver</a></div>';
   // Robot atölyesi: serbest harita, her şey bir arada (engel, çizgi, karanlık, pil, bayrak, LED ekran)
@@ -1926,10 +2096,10 @@
     const tr = curTrack(); const lang = tr.lang; const key = 'pg_' + lang;
     if (lang === 'robot') return robotPlayground(v, tr);
     S.pg = S.pg || {};
-    const w = h(`<div class="wrap"><div class="kicker">${esc(tr.name)}</div><div class="h1">${CON(lang) ? esc(tr.name) + ' ' + I18('konsolu') : 'Canlı atölye'}</div><p class="sub">${CON(lang) ? 'Kodunu yaz, girdileri alttaki kutuya satır satır gir ve çalıştır. Kodun cihazında çalışır.' : 'Yazdıkça önizleme güncellenir. Kodun yalnızca bu cihazda, yalıtılmış bir pencerede çalışır.'}</p>
+    const w = h(`<div class="wrap"><div class="kicker">${esc(tr.name)}</div><div class="h1">${CON(lang) ? esc(tr.name) + ' ' + I18('konsolu') : 'Canlı atölye'}</div><p class="sub">${CON(lang) ? 'Kodunu yaz ve çalıştır. Program girdi isterse küçük bir pencere açılır. Kodun cihazında çalışır.' : 'Yazdıkça önizleme güncellenir. Kodun yalnızca bu cihazda, yalıtılmış bir pencerede çalışır.'}</p>
       ${lang === 'css' ? `<details class="html-ref"><summary>${esc(I18('HTML işaretlemesini göster'))}</summary><pre class="codeblock" style="margin-top:0">${UI.hlLang(PG_HTML.replace(/></g, '>\n<'), 'html')}</pre></details>` : ''}
       <div class="eh"></div><div class="ed-tools"><button class="btn small sig run" type="button">${IC.play} ${CON(lang) ? 'Çalıştır' : 'Önizle'}</button><button class="btn small ghost cp" type="button">${IC.copy} Kopyala</button><button class="btn small ghost rs" type="button">${IC.reset} Örneğe dön</button></div>
-      ${CON(lang) ? `<div class="inputs"><label>${esc(I18(lang === 'js' ? 'Girdiler (her satır bir prompt())' : lang === 'cs' ? 'Girdiler (her satır bir Console.ReadLine())' : 'Girdiler (her satır bir input())'))}</label><textarea class="pin" spellcheck="false" autocapitalize="off">Ece</textarea></div><div class="out"></div>` : `<div class="preview-wrap"><div class="preview-bar"><i></i><i></i><i></i><span>${esc(I18('Canlı önizleme'))}</span></div><iframe class="preview tall" title="Önizleme"></iframe></div>`}</div>`);
+      ${CON(lang) ? `<div class="out"></div>` : `<div class="preview-wrap"><div class="preview-bar"><i></i><i></i><i></i><span>${esc(I18('Canlı önizleme'))}</span></div><iframe class="preview tall" title="Önizleme"></iframe></div>`}</div>`);
     v.appendChild(w);
     let t = null;
     const pvUpdate = () => { if (CON(lang)) return; clearTimeout(t); t = setTimeout(() => CODE.preview($('iframe', w), lang, ed.get(), PG_HTML), 250); };
@@ -1937,8 +2107,8 @@
     const run = async () => {
       S.codeRuns = (S.codeRuns || 0) + 1; quest('runs', 1); save();
       if (!CON(lang)) { CODE.preview($('iframe', w), lang, ed.get(), PG_HTML); return; }
-      const out = $('.out', w); out.innerHTML = '<div class="running">…</div>';
-      const inputs = $('.pin', w).value.split('\n'); const r = await CODE.run(lang, ed.get(), inputs); out.innerHTML = consoleHTML(r);
+      const rb = $('.run', w); if (rb.disabled) return; rb.disabled = true;
+      try { await runLive(lang, ed.get(), $('.out', w)); } finally { rb.disabled = false; }
     };
     $('.run', w).addEventListener('click', run);
     $('.cp', w).addEventListener('click', () => copyText(ed.get(), 'Kod kopyalandı.'));
@@ -2013,28 +2183,189 @@
      ========================================================= */
   const tdone = (id) => TRACK(id).units.every((u, k) => cdone(id, k));
   const cdone = (id, k) => { const u = TRACK(id).units[k]; return !!u && u.lessons.every(l => S.done[l.id] && !S.done[l.id].skipped); };
+  /* Başarımlar: [ad, açıklama, kazanıldı, simge, { cat, tier, prog: [şimdiki, hedef] }]. Ad aynı zamanda kalıcı anahtardır. */
+  const ACH_CATS = [['temel', 'Başlangıç ve XP'], ['seri', 'Seri'], ['beceri', 'Beceri'], ['gorev', 'Görevler'], ['alan', 'Alanlar'], ['lab', 'Lablar'], ['proje', 'Projeler ve sertifikalar'], ['kod', 'Kod ve konsol'], ['ozel', 'Özel günler'], ['koleksiyon', 'Koleksiyon']];
+  const LOC = { sql: 'SQL’de', html: 'HTML’de', css: 'CSS’te', javascript: 'JavaScript’te', python: 'Python’da', csharp: 'C#’ta', robotik: 'Robotik’te' };
+  const TICON = { sql: 'db', html: 'html', css: 'css', javascript: 'js', python: 'py', csharp: 'cs', robotik: 'robot' };
+  function achList() {
+    const A = [], tierOf = (i, n) => n <= 1 ? 1 : Math.min(3, Math.round(i / (n - 1) * 3));
+    const add = (name, desc, ok, ic, cat, tier, prog) => A.push([name, desc, !!ok, ic, { cat, tier: tier || 0, prog: prog || null }]);
+    const ladder = (cat, ic, vals, val, nameF, descF, special) => vals.forEach((n, i) => add((special && special[n]) || nameF(n), descF(n), val >= n, ic, cat, tierOf(i, vals.length), [Math.min(val, n), n]));
+    const lessons = Object.keys(S.done).filter(k => !S.done[k].skipped).length, ach = S.ach || {};
+    // Başlangıç, XP, seviye
+    ladder('temel', IC.star, [1, 10, 25, 50, 75, 100, 150, 200, 300], lessons, (n) => `${n} ders`, (n) => n === 1 ? 'İlk dersini bitir.' : `${n} ders bitir.`, { 1: 'İlk adım' });
+    ladder('temel', IC.bolt, [100, 250, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000], S.xp, (n) => `${n} XP`, (n) => `Toplam ${n} XP topla.`);
+    ladder('temel', IC.trophy, [5, 10, 15, 20, 30, 40, 50], levelInfo(S.xp).lv, (n) => `Seviye ${n}`, (n) => `${n}. seviyeye ulaş.`);
+    // Seri
+    ladder('seri', IC.pulse, [3, 7, 14, 21, 30, 50, 75, 100, 150, 200, 365], S.best, (n) => `${n} gün seri`, (n) => `${n} gün üst üste ders yap.`);
+    // Beceri
+    ladder('beceri', IC.check, [1, 5, 10, 25, 50, 100], S.perfect, (n) => `Kusursuz ${n}`, (n) => n === 1 ? 'Bir dersi hiç hata yapmadan bitir.' : `${n} dersi hiç hata yapmadan bitir.`);
+    ladder('beceri', IC.bolt, [5, 10, 15, 25, 40], S.bestCombo || 0, (n) => `Kombo ${n}`, (n) => `Arka arkaya ${n} doğru cevap ver.`, { 10: 'Kombo ustası' });
+    ladder('beceri', IC.target, [25, 100, 250, 500, 1000, 2500, 5000], S.correct, (n) => `${n} doğru cevap`, (n) => `${n} soruyu doğru cevapla.`, { 100: 'Hata avcısı' });
+    // Görevler
+    ladder('gorev', IC.chest, [1, 5, 15, 30, 60, 100, 200], S.qDone || 0, (n) => `${n} görev ödülü`, (n) => n === 1 ? 'Bir günlük görev ödülü topla.' : `${n} günlük görev ödülü topla.`, { 15: 'Görev avcısı' });
+    ladder('gorev', IC.trophy, [1, 4, 12, 26, 52], S.wqDone || 0, (n) => `${n} hafta tamam`, (n) => n === 1 ? 'Bir haftalık görevin hepsini tamamla.' : `${n} haftanın bütün görevlerini tamamla.`, { 1: 'Haftanın yıldızı' });
+    // Alanlar: ilk ders, her seviye, uzman, alan XP’si, projeler
+    const LV = ['Başlangıç', 'Kolay', 'Orta', 'Zor', 'Uzman'];
+    TRACK_IDS.forEach(id => {
+      const tr = TRACK(id); if (!tr) return; const nm = tr.name, ic = IC[TICON[id]] || IC.code, n0 = trackDone(id);
+      add(`${nm} ilk ders`, `${LOC[id]} ilk dersini bitir.`, n0 >= 1, ic, 'alan', 0, [Math.min(1, n0), 1]);
+      tr.units.forEach((u, k) => { if (k < 5) { const dn = u.lessons.filter(l => S.done[l.id] && !S.done[l.id].skipped).length; add(`${nm} ${LV[k]}`, `${LOC[id]} ${LV[k]} seviyesini bitir.`, cdone(id, k), ic, 'alan', Math.min(3, Math.floor(k * .8)), [dn, u.lessons.length]); } });
+      add(`${nm} uzmanı`, `${LOC[id]} bütün seviyeleri bitir.`, tdone(id), IC.crown, 'alan', 3, [n0, trackLessons(id).length]);
+      ladder('alan', ic, [100, 500, 1500, 5000], (S.trackXp || {})[id] || 0, (n) => `${nm} ${n} XP`, (n) => `${LOC[id]} ${n} XP topla.`);
+      const ps = tr.units.map(u => u.project).filter(Boolean);
+      if (ps.length) { const pd = ps.filter(p => (S.projDone || {})[p.id]).length; add(`${nm} ilk proje`, `${LOC[id]} bir mini proje bitir.`, pd >= 1, IC.rocket, 'proje', 0, [Math.min(1, pd), 1]); add(`${nm} proje ustası`, `${LOC[id]} bütün mini projeleri bitir.`, pd === ps.length, IC.rocket, 'proje', 2, [pd, ps.length]); }
+    });
+    // Alan labları
+    Object.keys(CODE.TLABS || {}).forEach(id => {
+      const tr = TRACK(id); if (!tr) return; const nm = tr.name, labs = tlabsOf(id), dn = labs.filter(tlabDone).length;
+      add(`${nm} ilk lab`, `${LOC[id]} bir lab bitir.`, dn >= 1, IC.flag, 'lab', 0, [Math.min(1, dn), 1]);
+      LV.forEach((lv, k) => { const ls = labs.filter(l => l.level === k), d2 = ls.filter(tlabDone).length; add(`${nm} lab · ${lv}`, `${LOC[id]} ${lv} seviyesindeki bütün labları bitir.`, ls.length && d2 === ls.length, IC.flag, 'lab', Math.min(3, Math.floor(k * .8)), [d2, ls.length]); });
+      add(`${nm} lab ustası`, `${LOC[id]} 25 labın hepsini bitir.`, labs.length && dn === labs.length, IC.crown, 'lab', 3, [dn, labs.length]);
+    });
+    // SQL labları
+    const labDone = (id) => { const l = allLabs().find(x => x.id === id); return !!l && (S.labs[id] || []).length === l.tasks.length; };
+    const fullLabs = allLabs().filter(l => (S.labs[l.id] || []).length === l.tasks.length);
+    add('İlk lab', 'Bir SQL lab görevini çöz.', Object.values(S.labs).some(a => a.length), IC.flag, 'lab', 0);
+    add('Bordro avcısı', 'Bordro Skandalı labını bitir.', labDone('bordro'), IC.money, 'lab', 1); add('Dedektif', 'Gece Yarısı Girişleri labını bitir.', labDone('gece'), IC.door, 'lab', 1);
+    add('Kapı kırıcı', 'SQL Injection labını bitir.', labDone('sqli'), IC.bug, 'lab', 2); add('Adalet', 'Maaş Adaleti Raporu labını bitir.', labDone('adalet'), IC.scale, 'lab', 1);
+    add('Uzman avcısı', 'Bir Uzman seviyesi labı bitir.', fullLabs.some(l => l.level === 'Uzman'), IC.crown, 'lab', 2);
+    add('İki sunucu', 'Hem Oracle’da hem SQL Server’da lab görevi çöz.', !!(S.envSolved && S.envSolved.ora && S.envSolved.ms), IC.globe, 'lab', 1);
+    add('Gezgin', 'Altı veritabanının hepsinde lab bitir.', SQ.WORLDS.every(w => fullLabs.some(l => l.world === w.id)), IC.map, 'lab', 2);
+    SQ.WORLDS.forEach(w => { const ls = allLabs().filter(l => l.world === w.id), d2 = ls.filter(l => fullLabs.includes(l)).length; add(`${w.title.tr} labları`, `${w.title.tr} veritabanındaki bütün labları bitir.`, ls.length && d2 === ls.length, IC.db, 'lab', 2, [d2, ls.length]); });
+    ladder('lab', IC.flag, [5, 15, 25, 40, 55], fullLabs.length, (n) => `${n} SQL labı`, (n) => `${n} SQL labını baştan sona bitir.`);
+    // Projeler, sertifikalar, çok alanlılık
+    const pAll = Object.keys(S.projDone || {}).length;
+    ladder('proje', IC.rocket, [1, 5, 10, 20, 30], pAll, (n) => `${n} proje`, (n) => `${n} mini proje bitir.`, { 1: 'Proje kurucu' });
+    ladder('proje', IC.save, [1, 5, 10], (S.projects || []).length, (n) => `${n} kayıtlı proje`, (n) => n === 1 ? 'Konsolda bir projeni kaydet.' : `Konsolda ${n} proje kaydet.`, { 1: 'Projelerim' });
+    ladder('proje', IC.cert, [1, 3, 5, 7], TRACK_IDS.filter(id => TRACK(id) && tdone(id)).length, (n) => `${n} sertifika`, (n) => n === 1 ? 'Bir alanın sertifikasını al.' : `${n} alanın sertifikasını al.`);
+    ladder('proje', IC.globe, [2, 3, 4, 5, 6, 7], TRACK_IDS.filter(id => trackDone(id) > 0).length, (n) => `${n} alanda ders`, (n) => `${n} farklı alanda en az bir ders bitir.`);
+    add('Altı dilli', 'Altı programlama dilinin hepsinde en az bir ders bitir.', LANG_IDS.every(id => trackDone(id) > 0), IC.globe, 'proje', 2);
+    // Kod ve konsol
+    ladder('kod', IC.code, [10, 30, 100, 250, 500, 1000], S.codeRuns || 0, (n) => `${n} kod çalıştırma`, (n) => `Konsolda ${n} kez kod çalıştır.`, { 30: 'Konsol kurdu' });
+    ladder('kod', IC.term, [10, 50, 200, 500, 1000], S.runs || 0, (n) => `${n} SQL sorgusu`, (n) => `Terminalde ${n} sorgu çalıştır.`, { 50: 'Terminal kurdu' });
+    // Özel günler
+    [['Yılbaşı gecesi', '31 Aralık’ta saat 23:00 ile 00:00 arasında uygulamaya gir.', 'yilbasi'], ['Yeni yıl', '1 Ocak’ta bir ders bitir.', 'yeniyil'], ['Cadılar bayramı', '31 Ekim’de uygulamaya gir.', 'cadilar'], ['Kış ruhu', 'Aralık ayında 10 ders bitir.', 'kisruhu'],
+      ['Gece kuşu', 'Gece 00:00 ile 05:00 arasında bir ders bitir.', 'gecekusu'], ['Erken kalkan', 'Sabah 05:00 ile 08:00 arasında bir ders bitir.', 'erkenkus'], ['Öğle arası', '12:00 ile 14:00 arasında bir ders bitir.', 'ogle'],
+      ['23 Nisan', '23 Nisan Ulusal Egemenlik ve Çocuk Bayramı’nda bir ders bitir.', 'nisan23'], ['19 Mayıs', '19 Mayıs Gençlik ve Spor Bayramı’nda bir ders bitir.', 'mayis19'], ['29 Ekim', '29 Ekim Cumhuriyet Bayramı’nda bir ders bitir.', 'ekim29'],
+      ['Pi günü', '14 Mart’ta bir ders bitir.', 'pi'], ['Programcılar günü', 'Yılın 256. gününde bir ders bitir.', 'prog'], ['Hafta sonu savaşçısı', 'Aynı hafta sonu hem cumartesi hem pazar ders yap.', 'hsonu'], ['Yaz okulu', 'Temmuz ayında 20 ders bitir.', 'yaz']
+    ].forEach(([n, d, k], i) => add(n, d, !!ach[k], IC.calendar, 'ozel', i < 4 ? 2 : 1));
+    // Koleksiyon: çip ve rozet sayısı
+    ladder('koleksiyon', IC.chip, [100, 250, 500, 1000, 2500, 5000], S.gems, (n) => `${n} çip`, (n) => `${n} çipe ulaş.`, { 500: 'Koleksiyoncu' });
+    const got = A.filter(b => b[2] || (S.bdg && S.bdg[b[0]])).length;
+    ladder('koleksiyon', IC.trophy, [10, 25, 50, 100, 150, 200], got, (n) => `${n} rozet`, (n) => `${n} rozet kazan.`);
+    return A;
+  }
+  // Kazanılan rozet bir daha kaybolmaz (S.bdg); ilk açılışta eski kazanımlar sessizce kaydedilir
   function badges() {
-    const lessons = Object.keys(S.done).filter(k => !S.done[k].skipped).length, total = allLessons().length;
-    const unitDone = (id) => SQ.UNITS.find(u => u.id === id).lessons.every(l => S.done[l.id]);
-    const labDone = (id) => (S.labs[id] || []).length === SQ.LABS.find(l => l.id === id).tasks.length;
-    return [
-      ['İlk adım', 'İlk dersini bitir.', lessons >= 1, IC.star], ['3 gün seri', '3 gün üst üste ders yap.', S.best >= 3, IC.pulse], ['7 gün seri', 'Bir hafta boyunca her gün ders yap.', S.best >= 7, IC.pulse],
-      ['Kusursuz 5', '5 dersi hiç hata yapmadan bitir.', S.perfect >= 5, IC.check], ['Kombo ustası', 'Arka arkaya 10 doğru cevap ver.', S.bestCombo >= 10, IC.bolt], ['Görev avcısı', '15 günlük görev ödülü topla.', S.qDone >= 15, IC.chest],
-      ['JOIN ustası', 'SQL’de Zor seviyeyi (JOIN) bitir.', cdone('sql', 3), IC.compass], ['Grup lideri', 'SQL’de Orta seviyeyi (GROUP BY) bitir.', cdone('sql', 2), IC.money], ['SQL uzmanı', 'SQL’de bütün seviyeleri bitir.', SQ.UNITS.every(u => u.lessons.every(l => S.done[l.id])), IC.crown], ['Altı dilli', 'Altı dilin hepsinde en az bir ders bitir.', LANG_IDS.every(id => trackDone(id) > 0), IC.globe], ['Uzman', 'Herhangi bir dilde Uzman seviyesini bitir.', TRACK_IDS.some(id => cdone(id, 4)), IC.crown],
-      ['İlk lab', 'Bir lab görevini çöz.', Object.values(S.labs).some(a => a.length), IC.flag], ['Bordro avcısı', 'Bordro Skandalı labını bitir.', labDone('bordro'), IC.money], ['Dedektif', 'Gece Yarısı Girişleri labını bitir.', labDone('gece'), IC.door],
-      ['Kapı kırıcı', 'SQL Injection labını bitir.', labDone('sqli'), IC.bug], ['Adalet', 'Maaş Adaleti Raporu labını bitir.', labDone('adalet'), IC.scale], ['1000 XP', '1000 XP topla.', S.xp >= 1000, IC.bolt],
-      ['Terminal kurdu', 'Terminalde 50 sorgu çalıştır.', S.runs >= 50, IC.term], ['Hata avcısı', '100 soruyu doğru cevapla.', S.correct >= 100, IC.target], ['Koleksiyoncu', '500 çipe ulaş.', S.gems >= 500, IC.chip],
-      ['İlk sayfa', 'HTML’de Başlangıç seviyesini bitir.', cdone('html', 0), IC.html], ['Stil sahibi', 'CSS’te Başlangıç seviyesini bitir.', cdone('css', 0), IC.css], ['Merhaba Python', 'Python’da ilk dersini bitir.', !!S.done.p1l1, IC.py], ['Flexbox ustası', 'CSS yerleşim modülünü bitir.', cdone('css', 2), IC.puzzle], ['Döngü kurdu', 'Python döngüler modülünü bitir.', cdone('python', 3), IC.reset],
-      ['Etiket ustası', 'HTML’de Orta seviyeyi bitir.', cdone('html', 1), IC.html], ['Web yapıcı', 'HTML’de bütün seviyeleri bitir.', tdone('html'), IC.html], ['CSS uzmanı', 'CSS’te bütün seviyeleri bitir.', tdone('css'), IC.css],
-      ['Merhaba JS', 'JavaScript’te Başlangıç seviyesini bitir.', cdone('javascript', 0), IC.js], ['Fonksiyon ustası', 'JavaScript’te Orta seviyeyi bitir.', cdone('javascript', 1), IC.js], ['JS uzmanı', 'JavaScript’te bütün seviyeleri bitir.', tdone('javascript'), IC.js],
-      ['Döngü ustası', 'Python’da Orta seviyeyi bitir.', cdone('python', 1), IC.py], ['Python uzmanı', 'Python’da bütün seviyeleri bitir.', tdone('python'), IC.py],
-      ['Merhaba C#', 'C#’ta Başlangıç seviyesini bitir.', cdone('csharp', 0), IC.cs], ['Sınıf kurucu', 'C#’ta Orta seviyeyi bitir.', cdone('csharp', 1), IC.cs], ['C# uzmanı', 'C#’ta bütün seviyeleri bitir.', tdone('csharp'), IC.cs],
-      ['Haftanın yıldızı', 'Bir haftalık görevin hepsini tamamla.', (S.wqDone || 0) >= 1, IC.trophy], ['Projelerim', 'Konsolda bir projeni kaydet.', (S.projects || []).length >= 1, IC.save],
-      ['Yılbaşı gecesi', '31 Aralık’ta saat 23:00 ile 00:00 arasında uygulamaya gir.', !!(S.ach || {}).yilbasi, IC.star], ['Yeni yıl', '1 Ocak’ta bir ders bitir.', !!(S.ach || {}).yeniyil, IC.star], ['Cadılar bayramı', '31 Ekim’de uygulamaya gir.', !!(S.ach || {}).cadilar, IC.star], ['Kış ruhu', 'Aralık ayında 10 ders bitir.', !!(S.ach || {}).kisruhu, IC.star],
-      ['Gece kuşu', 'Gece 00:00 ile 05:00 arasında bir ders bitir.', !!(S.ach || {}).gecekusu, IC.star], ['Erken kalkan', 'Sabah 05:00 ile 08:00 arasında bir ders bitir.', !!(S.ach || {}).erkenkus, IC.star], ['30 gün seri', '30 gün üst üste ders yap.', S.best >= 30, IC.pulse],
-      ['Uzman avcısı', 'Bir Uzman seviyesi labı bitir.', allLabs().some(l => l.level === 'Uzman' && (S.labs[l.id] || []).length === l.tasks.length), IC.crown], ['İki sunucu', 'Hem Oracle’da hem SQL Server’da lab görevi çöz.', !!(S.envSolved && S.envSolved.ora && S.envSolved.ms), IC.globe],
-      ['Proje kurucu', 'İlk mini projeni tamamla.', Object.keys(S.projDone || {}).length >= 1, IC.rocket], ['Konsol kurdu', 'Konsolda 30 kez kod çalıştır.', (S.codeRuns || 0) >= 30, IC.code], ['Gezgin', 'Altı veritabanının hepsinde lab bitir.', SQ.WORLDS.every(w => allLabs().some(l => l.world === w.id && (S.labs[l.id] || []).length === l.tasks.length)), IC.map]
-    ];
+    const A = achList();
+    if (!S.bdg) { S.bdg = {}; A.forEach(b => { if (b[2]) S.bdg[b[0]] = today(); }); }
+    A.forEach(b => { if (S.bdg[b[0]]) b[2] = true; });
+    return A;
+  }
+  /* Başarımlar sayfası: Rozetler (kategori, kademe, ilerleme, ödül) ve Ödüller (tema, arka plan, çerçeve, unvan, robot parçaları) */
+  function achPage(tab0) {
+    const w = h(`<div class="achp"><div class="segm ach-seg" role="tablist"><button type="button" role="tab" data-t="0">${IC.trophy} ${esc(I18('Rozetler'))}</button><button type="button" role="tab" data-t="1">${IC.crown} ${esc(I18('Ödüller'))}</button></div><div class="ach-body"></div></div>`);
+    page(I18('Başarımlar'), w);
+    let tab = tab0 || 0, filt = 'all';
+    const body = $('.ach-body', w);
+    const tierChip = (t) => `<span class="tier t${t}">${esc(I18(TIER[t][0]))}</span>`;
+    const detail = (b) => {
+      const [n, d, on, ic, m] = b; const rw = RW[n] || [];
+      const box = h(`<div style="text-align:center"><div class="ach-ic big t${m.tier} ${on ? 'on' : ''}">${ic}</div><h3 style="margin:10px 0 2px">${esc(I18(n))}</h3>${tierChip(m.tier)}<p class="sub" style="margin:10px 0">${esc(I18(d))}</p>
+        ${m.prog && !on ? `<div class="q-bar big" style="margin:0 0 6px"><i style="width:${Math.round(m.prog[0] / m.prog[1] * 100)}%"></i></div><p class="sub" style="font:600 13px var(--mono)">${m.prog[0]}/${m.prog[1]}</p>` : ''}
+        <div class="ach-rw"><span>${IC.chip} +${TIER[m.tier][1]} ${esc(I18('çip'))}</span>${rw.map(k => `<span>${IC.crown} ${esc(rwName(k))}</span>`).join('')}</div>
+        <p class="sub" style="margin:10px 0 0">${on ? esc(I18('Kazanıldı')) + (S.bdg[n] ? ' · ' + esc(S.bdg[n]) : '') : esc(I18('Henüz kazanılmadı'))}</p></div>`);
+      sheet(box);
+    };
+    const renderBadges = () => {
+      const B = badges(), got = B.filter(b => b[2]);
+      const byT = [0, 1, 2, 3].map(t => got.filter(b => b[4].tier === t).length);
+      const pctv = Math.round(got.length / B.length * 100);
+      body.appendChild(h(`<div class="card ach-top"><div class="ring" style="--p:${pctv}"><b>${pctv}%</b></div><div style="flex:1"><b class="big">${got.length}<small>/${B.length}</small></b><p class="sub" style="margin:2px 0 6px">${esc(I18('rozet kazandın'))}</p><div class="tiers">${byT.map((c, t) => `<span class="tier t${t}">${esc(I18(TIER[t][0]))} ${c}</span>`).join('')}</div></div></div>`));
+      const fl = h(`<div class="chips ach-filt">${[['all', 'Tümü'], ['got', 'Kazanılan'], ['near', 'Yakında'], ['lock', 'Kilitli']].map(([k, t]) => `<button type="button" class="${filt === k ? 'on' : ''}" data-k="${k}">${esc(I18(t))}</button>`).join('')}</div>`);
+      $$('button', fl).forEach(b => b.addEventListener('click', () => { filt = b.dataset.k; render(); sndTap(); }));
+      body.appendChild(fl);
+      const keep = (b) => filt === 'all' || (filt === 'got' ? b[2] : filt === 'lock' ? !b[2] : !b[2] && b[4].prog && b[4].prog[0] / b[4].prog[1] >= .5);
+      let shown = 0;
+      ACH_CATS.forEach(([cat, title]) => {
+        const all = B.filter(b => b[4].cat === cat), list = all.filter(keep); if (!list.length) return; shown += list.length;
+        body.appendChild(h(`<div class="sec-title">${esc(I18(title))} <span class="mute" style="font:600 13px var(--mono)">${all.filter(b => b[2]).length}/${all.length}</span></div>`));
+        const grid = h('<div class="ach-list"></div>');
+        list.forEach(b => {
+          const [n, d, on, ic, m] = b; const pr = m.prog && !on ? Math.round(m.prog[0] / m.prog[1] * 100) : 0;
+          const r = h(`<button type="button" class="ach-row ${on ? 'on' : ''}"><div class="ach-ic t${m.tier} ${on ? 'on' : ''}">${ic}</div><div class="ach-tx"><b>${esc(I18(n))}</b><small>${esc(I18(d))}</small>${m.prog && !on ? `<div class="q-bar"><i style="width:${pr}%"></i></div>` : ''}</div><div class="ach-g">${RW[n] ? IC.crown : ''}<span>+${TIER[m.tier][1]}</span></div></button>`);
+          r.addEventListener('click', () => detail(b)); grid.appendChild(r);
+        });
+        body.appendChild(grid);
+      });
+      if (!shown) body.appendChild(h(`<div class="card empty"><p class="sub" style="margin:0">${esc(I18('Bu filtrede rozet yok.'))}</p></div>`));
+    };
+    const lockMsg = (key) => { const bd = badges().find(x => x[0] === RW_BY[key]); toast(`${IC.lock} ${esc(I18(RW_BY[key]))}: ${bd ? esc(I18(bd[1])) : ''}`); };
+    const renderRewards = () => {
+      const B = badges(); const all = Object.keys(RW_BY); const own = all.filter(rwOwned).length;
+      body.appendChild(h(`<div class="card ach-top"><div class="ring" style="--p:${Math.round(own / all.length * 100)}"><b>${own}</b></div><div style="flex:1"><b class="big">${own}<small>/${all.length}</small></b><p class="sub" style="margin:2px 0 0">${esc(I18('ödül açtın. Her ödül bir başarımla açılır; çiple alınmaz.'))}</p></div></div>`));
+      const sec = (title, sub) => body.appendChild(h(`<div class="sec-title">${esc(I18(title))}${sub ? ` <span class="mute" style="font:600 13px var(--mono)">${sub}</span>` : ''}</div>`));
+      const cnt = (pre, list) => `${list.filter(([id]) => id === 'none' || rwOwned(pre + ':' + id)).length}/${list.length}`;
+      // Uygulama temaları
+      sec('Uygulama temaları', cnt('skin', SKINS));
+      const sg = h('<div class="pbg-grid"></div>'); const cur = P.set.skin || 'none';
+      SKINS.forEach(([id, nm, c]) => {
+        const key = 'skin:' + id, ok = id === 'none' || rwOwned(key), on = cur === id;
+        const pal = c || { bg: '#0c0d12', card: '#161922', pri: ACCENTS[P.set.accent || 0][0], sig: '#5ef2ff' };
+        const b = h(`<button class="pbg-it ${on ? 'on' : ''} ${ok ? '' : 'lk'}" type="button"><span class="skin-sw" style="background:${pal.bg}"><i style="background:${pal.card}"></i><i style="background:${pal.pri}"></i><i style="background:${pal.sig}"></i></span><b>${esc(I18(nm))}</b><small>${ok ? (on ? esc(I18('Kullanılıyor')) : esc(I18('Seç'))) : IC.lock + ' ' + esc(I18(RW_BY[key]))}</small></button>`);
+        b.addEventListener('click', () => { if (!ok) return lockMsg(key); P.set.skin = id; saveAcc(); applySettings(); sndTap(); render(); });
+        sg.appendChild(b);
+      });
+      body.appendChild(sg);
+      if (document.documentElement.dataset.theme === 'light') body.appendChild(h(`<p class="sub" style="margin:6px 2px 0;font-size:12.5px">${esc(I18('Aydınlık modda tema yalnızca vurgu rengini değiştirir.'))}</p>`));
+      // Profil arka planları
+      sec('Profil arka planları', cnt('bg', PBG));
+      const bg = h('<div class="pbg-grid"></div>');
+      PBG.forEach(([id, nm]) => {
+        const key = 'bg:' + id, ok = rwOwned(key), on = (S.pbg || 'none') === id;
+        const b = h(`<button class="pbg-it ${on ? 'on' : ''} ${ok ? '' : 'lk'}" type="button"><span class="pbg-sw pbg-${id}"></span><b>${esc(I18(nm))}</b><small>${ok ? (on ? esc(I18('Kullanılıyor')) : esc(I18('Seç'))) : IC.lock + ' ' + esc(I18(RW_BY[key]))}</small></button>`);
+        b.addEventListener('click', () => { if (!ok) return lockMsg(key); S.pbg = id; save(); sndTap(); render(); });
+        bg.appendChild(b);
+      });
+      body.appendChild(bg);
+      // Profil çerçeveleri
+      sec('Profil çerçeveleri', cnt('frame', FRAMES));
+      const fg = h('<div class="frame-grid"></div>');
+      FRAMES.forEach(([id, nm]) => {
+        const key = 'frame:' + id, ok = rwOwned(key), on = (S.frame || 'none') === id;
+        const b = h(`<button class="frame-it ${on ? 'on' : ''} ${ok ? '' : 'lk'}" type="button"><span class="pfr fr-${id}">${UI.avatar(P.avatar, 52)}</span><b>${esc(I18(nm))}</b><small>${ok ? (on ? esc(I18('Kullanılıyor')) : esc(I18('Seç'))) : IC.lock + ' ' + esc(I18(RW_BY[key]))}</small></button>`);
+        b.addEventListener('click', () => { if (!ok) return lockMsg(key); S.frame = id; save(); sndTap(); render(); });
+        fg.appendChild(b);
+      });
+      body.appendChild(fg);
+      // Unvanlar
+      sec('Unvanlar', cnt('title', TITLES));
+      const tg = h('<div class="title-list"></div>');
+      TITLES.forEach(([id, nm]) => {
+        const key = 'title:' + id, ok = rwOwned(key), on = (S.title || 'none') === id;
+        const b = h(`<button class="title-it ${on ? 'on' : ''} ${ok ? '' : 'lk'}" type="button"><span>${id === 'none' ? '—' : IC.crown}</span><b>${esc(I18(nm))}</b><small>${ok ? (on ? esc(I18('Kullanılıyor')) : esc(I18('Seç'))) : IC.lock + ' ' + esc(I18(RW_BY[key]))}</small></button>`);
+        b.addEventListener('click', () => { if (!ok) return lockMsg(key); S.title = id; save(); sndTap(); render(); });
+        tg.appendChild(b);
+      });
+      body.appendChild(tg);
+      // Robot parçaları
+      const parts = all.filter(k => !/^(bg|skin|frame|title):/.test(k));
+      sec('Robot parçaları', `${parts.filter(rwOwned).length}/${parts.length}`);
+      const pl = h('<div class="rw-list"></div>');
+      parts.forEach(key => {
+        const [k, v0] = key.split(':'), v = /^\d+$/.test(v0) ? +v0 : v0, ok = rwOwned(key), bd = B.find(x => x[0] === RW_BY[key]);
+        const prev = Object.assign(UI.avNorm(P.avatar), { [k]: v });
+        const worn = UI.avNorm(P.avatar)[k] === v;
+        const row = h(`<div class="shop-row"><div class="si av-si">${UI.avatar(prev, 48, ['move', 'extra', 'deco', 'arms'].includes(k))}</div><div style="flex:1"><b>${esc(rwName(key))}</b><p>${ok ? esc(I18('Açık · robot atölyesinde takabilirsin')) : esc(I18(RW_BY[key])) + ': ' + esc(bd ? I18(bd[1]) : '')}</p></div>${ok ? `<button class="btn small ${worn ? 'ghost' : ''}" type="button" ${worn ? 'disabled' : ''}>${esc(I18(worn ? 'Takılı' : 'Tak'))}</button>` : `<span class="lk-ic">${IC.lock}</span>`}</div>`);
+        const bt = $('button', row); bt && bt.addEventListener('click', () => { P.avatar = Object.assign(UI.avNorm(P.avatar), { [k]: v }); saveAcc(); if (window.CLOUD && CLOUD.pushProfile) CLOUD.pushProfile().catch(() => { }); sndWin(); toast(I18('Takıldı!')); render(); });
+        pl.appendChild(row);
+      });
+      body.appendChild(pl);
+    };
+    const render = () => { body.innerHTML = ''; $$('.ach-seg button', w).forEach((b, i) => { b.classList.toggle('on', i === tab); b.setAttribute('aria-selected', i === tab); }); (tab ? renderRewards : renderBadges)(); };
+    $$('.ach-seg button', w).forEach((b, i) => b.addEventListener('click', () => { tab = i; render(); sndTap(); }));
+    render();
   }
   function viewMe(v) {
     const lessons = Object.keys(S.done).filter(k => !S.done[k].skipped).length;
@@ -2049,10 +2380,10 @@
     const joined = new Date(P.created || Date.now()).toLocaleDateString({ tr: 'tr-TR', en: 'en-GB', de: 'de-DE' }[SQ.lang] || 'tr-TR', { month: 'long', year: 'numeric' });
     const cloudOn = !!(window.CLOUD && CLOUD.user);
     const w = h(`<div class="wrap">
-      <div class="pcard pbg-${esc(S.pbg || 'none')}"><i class="pbg-fx" aria-hidden="true"></i><div class="pav-wrap"><div class="pav3" title="Döndürmek için sürükle, el sallaması için dokun"></div><button class="pav-ed" type="button" aria-label="Avatarı düzenle">${IC.edit}</button></div>
-        <div class="pinfo"><h2>${esc(P.name)}</h2><div class="mute">@${esc(P.username)}</div><div class="tags"><span>${IC.calendar}${esc(joined)}</span><span>${isGuest() ? IC.shield + esc(I18('Misafir')) : cloudOn ? IC.cloud + esc(I18('Senkron açık')) : IC.cloud + esc(I18('Çevrimdışı'))}</span></div></div>
+      <div class="pcard pbg-${esc(S.pbg || 'none')}"><i class="pbg-fx" aria-hidden="true"></i><div class="pav-wrap fr-${esc(S.frame || 'none')}"><div class="pav3" title="Döndürmek için sürükle, el sallaması için dokun"></div><button class="pav-ed" type="button" aria-label="Avatarı düzenle">${IC.edit}</button></div>
+        <div class="pinfo"><h2>${esc(P.name)}</h2><div class="mute">@${esc(P.username)}</div>${S.title && S.title !== 'none' ? `<div class="ptitle">${IC.crown}${esc(I18((TITLES.find(x => x[0] === S.title) || [, ''])[1]))}</div>` : ''}<div class="tags"><span>${IC.calendar}${esc(joined)}</span><span>${isGuest() ? IC.shield + esc(I18('Misafir')) : cloudOn ? IC.cloud + esc(I18('Senkron açık')) : IC.cloud + esc(I18('Çevrimdışı'))}</span></div></div>
         <div class="lvbox"><div class="lvl-top"><b>Seviye ${L.lv} · ${esc(rank())}</b><span>${L.cur}/${L.need} XP</span></div><div class="q-bar big"><i style="width:${L.cur / L.need * 100}%"></i></div></div>
-        <div class="pbtns"><button class="btn small ghost ed" type="button">${IC.edit} Düzenle</button><button class="btn small ghost sw" type="button">${IC.users} ${isGuest() ? 'Hesap oluştur' : 'Hesabım'}</button><button class="btn small ghost lgb" type="button">${IC.trophy} Lig</button><button class="btn small ghost rwb" type="button">${IC.crown} Ödüller</button></div></div>
+        <div class="pbtns"><button class="btn small ghost ed" type="button">${IC.edit} Düzenle</button><button class="btn small ghost sw" type="button">${IC.users} ${isGuest() ? 'Hesap oluştur' : 'Hesabım'}</button><button class="btn small ghost lgb" type="button">${IC.trophy} Lig</button><button class="btn small ghost rwb" type="button">${IC.crown} Ödüller</button><button class="btn small ghost mkb" type="button">${IC.crown} Market</button></div></div>
       <div class="track-xp">${myTracks().map(id => { const t = TRACK(id); return `<div style="--c:${t.color}"><b>${S.trackXp[id] || 0}</b><small>${esc(t.name)} XP</small></div>`; }).join('')}</div>
       ${S.xp === 0 ? `<div class="card empty-stats">${UI.mascot('think', 64)}<div><b>${esc(I18('İstatistiklerin burada belirecek'))}</b><p class="sub" style="margin:4px 0 0">${esc(I18('İlk dersini bitir; serin, XP’n ve doğruluk oranın burada görünür.'))}</p></div></div>` : ''}
       <div class="stats" ${S.xp === 0 ? 'hidden' : ''}>
@@ -2069,7 +2400,7 @@
       <div class="card chart">${days.map(([d, x]) => { const [y, m, dd] = d.split('-').map(Number); return `<div class="col"><span class="v">${x || ''}</span><div class="bar-v"><i style="height:${Math.max(x ? 6 : 0, x / maxD * 100)}%" class="${x >= P.set.goal ? 'hit' : ''}"></i></div><span>${names[new Date(y, m - 1, dd).getDay()]}</span></div>`; }).join('')}<div class="goal-line" style="bottom:calc(${P.set.goal / maxD * 110}px + 26px)"><span>hedef</span></div></div>
       <div class="sec-title">${esc(tr.name)} · seviyeler</div><div class="card units">${tr.units.map((u, i) => { const n = u.lessons.filter(l => S.done[l.id]).length; const c = u.color || tr.color; return `<div class="u-row"><span class="u-dot" style="background:${c}">${i + 1}</span><div style="flex:1"><div class="u-t">${esc(LT(u.title))}<span>${n}/${u.lessons.length}</span></div><div class="q-bar"><i style="width:${n / u.lessons.length * 100}%;background:${c}"></i></div></div></div>`; }).join('')}</div>
       <div class="sec-title">Sertifikalar</div><div class="card certs"></div>
-      <div class="sec-title">Rozetler <span class="mute" style="font:600 13px var(--mono)">${B.filter(b => b[2]).length}/${B.length}</span></div><div class="badges"></div>
+      <div class="sec-title">Başarımlar <span class="mute" style="font:600 13px var(--mono)">${B.filter(b => b[2]).length}/${B.length}</span></div><div class="card ach-sum"></div>
       <div class="sec-title">Ayarlar</div><div class="card settings"></div>
       <div class="sec-title">Hesap ve veriler</div><div class="card data"></div>
       <div class="sec-title">Hakkında</div><div class="card"><p style="margin:0 0 8px"><b>QuaTro CodLab</b> · <span>sürüm</span> <span class="notr">${esc(window.APP_VERSION || '')}</span> · QuaTro Studio</p><p class="sub" style="margin:0 0 8px">${esc(I18('Geliştiriciler'))}: <b class="notr">${esc(CREDITS)}</b></p><p class="sub" style="margin:0">Dersler ve kod çalıştırma cihazında çalışır. Hesabın; ilerleme yedeği, lig ve arkadaşlar içindir. Veritabanlarındaki kişiler ve kurumlar hayalidir.</p><p style="margin:10px 0 0;display:flex;gap:14px;flex-wrap:wrap"><a href="kosullar.html" class="link" style="min-height:0;padding:0">Kullanım koşulları</a><a href="gizlilik.html" class="link" style="min-height:0;padding:0">Gizlilik politikası</a><a href="lisanslar.html" class="link" style="min-height:0;padding:0">Açık kaynak lisansları</a></p><p class="sub" style="margin:10px 0 0;font-size:12px">SQL, Python, JavaScript, C# ve diğer adlar sahiplerinin markalarıdır; QuaTro CodLab bu kuruluşlarla bağlantılı değildir.</p></div></div>`);
@@ -2077,7 +2408,8 @@
     UI.avatarLive($('.pav3', w), P.avatar, 120, { wave: true, label: avDesc(P.avatar) });
     $('.pav-ed', w).addEventListener('click', () => editProfile(true));
     $('.ed', w).addEventListener('click', () => editProfile(false));
-    $('.rwb', w).addEventListener('click', () => { sndTap(); rewardsSheet(); });
+    $('.rwb', w).addEventListener('click', () => { sndTap(); achPage(1); });
+    $('.mkb', w).addEventListener('click', () => { sndTap(); shop(0); });
     $('.sw', w).addEventListener('click', () => window.CLOUD ? CLOUD.accountSheet() : requireAccount());
     $('.lgb', w).addEventListener('click', () => go('league'));
     myTracks().forEach(id => {
@@ -2085,7 +2417,9 @@
       const row = h(`<div class="cert-card" style="--c:${t.color}">${IC.cert}<div style="flex:1"><b>${esc(t.name)}</b><p class="sub" style="margin:2px 0 0;font-size:13.5px">${ok ? 'Sertifikan hazır!' : `${dn}/${l2.length} ders tamam.`}</p></div><button class="btn small ${ok ? '' : 'ghost'}" type="button" ${ok ? '' : 'disabled'}>Gör</button></div>`);
       $('button', row).addEventListener('click', () => certificate(id)); $('.certs', w).appendChild(row);
     });
-    B.forEach(([n, d, on, ic]) => { const b = h(`<button class="badge ${on ? 'on' : ''} ${RW[n] ? 'rw' : ''}" type="button"><div class="b">${ic}</div>${esc(n)}</button>`); b.addEventListener('click', () => { const box = h(`<div style="text-align:center"><div class="badge ${on ? 'on' : ''}" style="border:0;background:none"><div class="b" style="width:80px;height:80px">${ic}</div></div><h3 style="margin:6px 0">${esc(n)}</h3><p class="sub">${esc(d)}</p><b style="color:${on ? 'var(--good)' : 'var(--dim)'}">${on ? 'Kazanıldı' : 'Henüz kazanılmadı'}</b>${RW[n] ? `<p class="rw-note">${IC.crown} ${esc(I18('Ödül'))}: ${RW[n].map(k => esc(I18(rwName(k)))).join(', ')}</p>` : ''}</div>`); sheet(box); }); $('.badges', w).appendChild(b); });
+    { const got = B.filter(b => b[2]).sort((x, y) => String(S.bdg[y[0]] || '').localeCompare(String(S.bdg[x[0]] || ''))).slice(0, 6); const box = $('.ach-sum', w);
+      box.innerHTML = `<div class="ach-mini">${got.length ? got.map(b => `<span class="ach-ic t${b[4].tier} on" title="${esc(I18(b[0]))}">${b[3]}</span>`).join('') : `<p class="sub" style="margin:0">${esc(I18('İlk dersini bitir; ilk rozetin burada görünür.'))}</p>`}</div><div class="ach-btns"><button class="btn small" type="button">${IC.trophy} ${esc(I18('Rozetler'))}</button><button class="btn small ghost" type="button">${IC.crown} ${esc(I18('Ödüller'))}</button></div>`;
+      const bb = $$('button', box); bb[0].addEventListener('click', () => achPage(0)); bb[1].addEventListener('click', () => achPage(1)); }
     // Ayarlar
     const st = $('.settings', w); const set = P.set;
     const tog = (label, key, desc) => { const r = h(`<div class="toggle"><span>${label}${desc ? `<small>${desc}</small>` : ''}</span><button class="sw-t ${set[key] ? 'on' : ''}" type="button" role="switch" aria-checked="${!!set[key]}" aria-label="${esc(label)}"><i></i></button></div>`); $('button', r).addEventListener('click', () => { set[key] = !set[key]; saveAcc(); applySettings(); go('me'); }); st.appendChild(r); };
@@ -2095,9 +2429,10 @@
     $("button", myl).addEventListener("click", tracksSheet); st.appendChild(myl);
     seg('Dil / Language / Sprache', 'lang', LANGS);
     seg(I18('Tema'), 'theme', [['dark', I18('Koyu')], ['light', I18('Aydınlık')], ['system', I18('Sistem')]]);
+    { const sk = SKINS.find(x => x[0] === (set.skin || 'none')) || SKINS[0]; const r = h(`<div class="toggle"><span>${esc(I18('Uygulama teması'))}<small>${esc(I18(sk[1]))} · ${esc(I18('başarımlarla yeni temalar açılır'))}</small></span><button class="btn small ghost" type="button">${esc(I18('Değiştir'))}</button></div>`); $('button', r).addEventListener('click', () => achPage(1)); st.appendChild(r); }
     seg(I18('Yazı boyutu'), 'font', [[100, I18('Normal')], [112, I18('Büyük')], [125, I18('Çok büyük')]]);
     seg(I18('Günlük hedef'), 'goal', DAILY.map(d => [d[0], d[0] + ' XP']));
-    const ac = h(`<div class="toggle"><span>Vurgu rengi</span><span class="accents">${ACCENTS.map(([c, , n], i) => `<button class="${set.accent === i ? 'on' : ''}" style="background:${c}" data-i="${i}" aria-label="${n}" type="button"></button>`).join('')}</span></div>`);
+    const ac = h(`<div class="toggle"${set.skin && set.skin !== 'none' ? ' hidden' : ''}><span>Vurgu rengi</span><span class="accents">${ACCENTS.map(([c, , n], i) => `<button class="${set.accent === i ? 'on' : ''}" style="background:${c}" data-i="${i}" aria-label="${n}" type="button"></button>`).join('')}</span></div>`);
     $$('button', ac).forEach(b => b.addEventListener('click', () => { set.accent = +b.dataset.i; saveAcc(); applySettings(); go('me'); })); st.appendChild(ac);
     const rem = h(`<div class="toggle" style="border:0"><span>Hatırlatma saati<small>Uygulamayı açtığında hedefin eksikse hatırlatır.</small></span><input type="time" class="time" value="${esc(set.remind)}" aria-label="Hatırlatma saati"></div>`);
     $('input', rem).addEventListener('change', (e) => { set.remind = e.target.value; saveAcc(); toast('Hatırlatma saati kaydedildi.'); if (set.push && window.CLOUD) CLOUD.enablePush(set.remind).catch(() => { }); }); st.appendChild(rem);
@@ -2106,9 +2441,15 @@
       const pr = h(`<div class="toggle"><span>Bildirimle hatırlat<small>Hatırlatma saatinde, o gün ders yapmadıysan günde en fazla bir bildirim.</small></span><button class="sw-t ${set.push ? 'on' : ''}" type="button" role="switch" aria-checked="${!!set.push}" aria-label="Bildirimle hatırlat"><i></i></button></div>`);
       const pb = $('button', pr);
       pb.addEventListener('click', async () => {
-        if (pb.disabled) return; pb.disabled = true; const on = !set.push;
-        try { if (on) await CLOUD.enablePush(set.remind); else await CLOUD.disablePush(); set.push = on; saveAcc(); pb.classList.toggle('on', on); pb.setAttribute('aria-checked', on); toast(on ? 'Bildirim açıldı.' : 'Bildirim kapatıldı.'); }
-        catch (e) { toast(CLOUD.errText(e)); } finally { pb.disabled = false; }
+        if (pb.disabled) return; const on = !set.push;
+        const apply = async () => {
+          pb.disabled = true;
+          try { if (on) await CLOUD.enablePush(set.remind); else await CLOUD.disablePush(); set.push = on; saveAcc(); pb.classList.toggle('on', on); pb.setAttribute('aria-checked', on); toast(on ? 'Bildirim açıldı.' : 'Bildirim kapatıldı.'); }
+          catch (e) { toast(CLOUD.errText(e)); } finally { pb.disabled = false; }
+        };
+        if (!on) return apply();
+        // KVKK: bildirim açık rızaya dayanır; aydınlatma metninden ayrı bir açık rıza beyanı alınır (Kurul 2026/347)
+        confirmSheet(I18('Açık rıza: günlük hatırlatma'), I18('Seçtiğim saatte günlük hatırlatma gönderilebilmesi için bildirim abonelik bilgilerimin, hatırlatma saatimin, saat dilimi farkımın, uygulama dilimin ve son bildirim tarihimin işlenmesine ve bildirimin cihazıma ulaştırılması için tarayıcımın ya da işletim sistemimin bildirim hizmetine yurt dışına aktarılmasına açık rıza veriyorum. Rızamı istediğim an bu seçeneği kapatarak geri alabilirim.'), I18('Onaylıyorum, aç'), false, apply);
       });
       st.appendChild(pr);
     }
@@ -2252,7 +2593,7 @@
   // Diğer modüller (bulut, lig) için dışa açılan yardımcılar
   window.APP = {
     get S() { return S; }, get P() { return P; }, h, $, $$, esc, IC, sheet, page, toast, go, VIEWS, save, saveAcc, addGems, celebrate, confirmSheet, sndOk, sndBad, sndTap, sndWin,
-    levelInfo, rank, daysAgo, closeTop, closeAll, renderTop, streakNow, get tab() { return tab; }, LT: (x) => LT(x), I18, TRACK, TRACK_IDS, quatro, welcome, onboarding, myTracks, tracksSheet, logout, userMsg, badName, requireAccount, forgetAccount, isGuest, openLab, startLesson
+    levelInfo, rank, daysAgo, closeTop, closeAll, renderTop, streakNow, get tab() { return tab; }, LT: (x) => LT(x), I18, TRACK, TRACK_IDS, quatro, welcome, onboarding, myTracks, tracksSheet, logout, userMsg, badName, requireAccount, forgetAccount, isGuest, openLab, startLesson, badges, awards, achPage, get RW() { return RW; }, SKINS, FRAMES, TITLES, PBG
   };
   // Yeni sürüm hazır olunca sor; ders ortasında kendiliğinden yenilenmez
   function updateBar(apply) {
@@ -2272,7 +2613,7 @@
     if (!navBound) {
       navBound = true;
       $$('.nav button').forEach(b => { b.insertAdjacentHTML('afterbegin', IC[b.dataset.i]); b.addEventListener('click', () => { closeAll(); go(b.dataset.t); sndTap(); }); });
-      $('#stats').addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a; if (a === 'shop') shop(); else if (a === 'streak') streakSheet(); else if (a === 'track') trackSheet(); else if (a === 'me') { closeAll(); go('me'); } });
+      $('#stats').addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a; if (a === 'shop') shop(1); else if (a === 'streak') streakSheet(); else if (a === 'track') trackSheet(); else if (a === 'me') { closeAll(); go('me'); } });
       $('.brand').addEventListener('click', () => { closeAll(); go('home'); });
       setInterval(() => { renderTop(); awards('tick'); }, 60e3);
     }
@@ -2281,7 +2622,7 @@
   }
   async function logout() { closeAll(); if (window.CLOUD && P && P.cloud) await CLOUD.signOut(); P = null; ACC.cur = null; saveAcc(); welcome(); }
   const ERRLOG = [];
-  window.APP_VERSION = '1.2.0';
+  window.APP_VERSION = '1.0.0';
   window.addEventListener('error', (e) => { if (window.CLOUD && e.message) CLOUD.reportError(e.message, (e.error && e.error.stack) || ((e.filename || '').split('/').pop() + ':' + (e.lineno || '')), tab); ERRLOG.push(new Date().toISOString() + ' ' + (e.message || '') + ' @' + (e.filename || '').split('/').pop() + ':' + (e.lineno || '')); if (ERRLOG.length > 30) ERRLOG.shift(); try { localStorage.setItem('sqllab_errlog', JSON.stringify(ERRLOG)); } catch (x) { } });
   window.addEventListener('unhandledrejection', (e) => { const rm = String(e.reason && e.reason.message || e.reason); if (window.CLOUD && !/fetch|network|load failed/i.test(rm)) CLOUD.reportError('promise: ' + rm, e.reason && e.reason.stack, tab); ERRLOG.push(new Date().toISOString() + ' promise: ' + String(e.reason && e.reason.message || e.reason)); if (ERRLOG.length > 30) ERRLOG.shift(); try { localStorage.setItem('sqllab_errlog', JSON.stringify(ERRLOG)); } catch (x) { } });
   SQ.onWorkerReset = () => toast('Sorgu çok uzun sürdü ve durduruldu; çalışma ortamı yeniden başlatıldı.');

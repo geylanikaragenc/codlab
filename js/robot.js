@@ -20,7 +20,7 @@
   R.parse = function (w) {
     if (w && w._p) return w._p;
     const rows = w.map, H = rows.length, W = Math.max(...rows.map(r => r.length));
-    const o = { W, H, walls: new Set(), line: new Set(), dark: new Set(), items: new Set(), marks: {}, goal: null, x: 0, y: 0, d: DIR[w.dir || 'E'] ?? 1, matrix: !!w.matrix };
+    const o = { W, H, walls: new Set(), line: new Set(), dark: new Set(), items: new Set(), marks: {}, goal: null, x: 0, y: 0, d: DIR[w.dir || 'E'] ?? 1, matrix: !!w.matrix, theme: w.theme || null };
     rows.forEach((r, y) => {
       for (let x = 0; x < W; x++) {
         const c = r[x] || '#', p = k(x, y);

@@ -205,6 +205,14 @@
     ]
   };
 
+  /* Ortamlar: haritanın içeriğine göre sahne seçilir (karanlık → maden, çizgi → fabrika, pil → bahçe, çok duvar → labirent bahçesi);
+     kalanlar ünitenin ortamını alır: 1 şehir, 2 atölye, 3 fabrika, 4 bahçe, 5 Mars. */
+  const UNIT_THEME = ['city', 'workshop', 'factory', 'garden', 'mars'];
+  robotik.units.forEach((u, ui) => u.lessons.concat(u.project ? [u.project] : []).forEach(l => l.ex.forEach(e => [].concat(e.world || [], e.worlds || []).forEach(w => {
+    if (w.matrix || w.theme || !w.map) return; const m = w.map.join(''), walls = (m.match(/#/g) || []).length;
+    w.theme = /~/.test(m) ? 'mine' : /[-SFo]/.test(m) ? 'factory' : /\*/.test(m) ? 'garden' : walls > m.length * .3 ? 'garden' : UNIT_THEME[ui] || 'workshop';
+  }))));
+
   CODE.TRACKS = CODE.TRACKS || {};
   CODE.TRACKS.robotik = robotik;
 })(typeof window !== 'undefined' ? window : globalThis);

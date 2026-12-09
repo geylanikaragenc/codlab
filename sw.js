@@ -1,5 +1,5 @@
 /* Çevrimdışı çalışma: tüm dosyalar önbelleğe alınır. Sürüm değişince eski önbellek silinir. */
-const V = 'CodLab-v-1.2.0-18140ab0e1'; // derlemede (npm run build) sürüm + içerik özetiyle değiştirilir
+const V = 'CodLab-v-1.0.0-cacf20a3d0'; // derlemede (npm run build) sürüm + içerik özetiyle değiştirilir
 const FILES = ['./', 'index.html', 'gizlilik.html', 'kosullar.html', 'lisanslar.html', 'css/app.css', 'manifest.webmanifest',
   'vendor/sql-wasm.js', 'vendor/sql-wasm.wasm', 'vendor/supabase.js', 'vendor/skulpt.min.js', 'vendor/skulpt-stdlib.js', 'vendor/quatro3d.js',
   'js/CodLab.min.js', 'js/codeworker.js', 'js/csharp.js', 'js/pyworker.js', 'js/worker.js', 'js/hrdb.js', 'js/oracle.js', 'js/engine.js', 'js/worlds.js', 'js/labs.js', 'js/labs_more.js', 'js/mssql.js',
