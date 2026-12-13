@@ -210,7 +210,7 @@
         ],
         project: {
           id: 'pp4', title: T('Proje: Not ortalaması', 'Project: Grade average', 'Projekt: Notendurchschnitt'),
-          story: T('Kordon Koleji öğrencileri için bir ortalama hesaplayıcı yazalım.', 'Let’s write an average calculator for Kordon College students.', 'Schreiben wir einen Durchschnittsrechner für die Schüler des Kordon-Kollegs.'),
+          story: T('QuaTro Koleji öğrencileri için bir ortalama hesaplayıcı yazalım.', 'Let’s write an average calculator for QuaTro College students.', 'Schreiben wir einen Durchschnittsrechner für die Schüler des QuaTro-Kollegs.'),
           ex: [
             { t: 'code', q: T('Kaç not gireceğini al, sonra o kadar not al ve listeye ekle; listeyi yazdır.', 'Read how many grades, then read that many and add them to a list; print the list.', 'Lies, wie viele Noten, dann so viele Noten in eine Liste; gib die Liste aus.'), starter: '', sol: 'n = int(input("Kaç not? "))\nnotlar = []\nfor i in range(n):\n    notlar.append(int(input("Not: ")))\nprint(notlar)', runs: [['3', '70', '85', '90'], ['1', '50']] },
             { t: 'code', q: T('Aynı listeden ortalamayı (iki ondalık) yazdır: <b>Ortalama: 81.67</b>', 'From the same list print the average (two decimals): <b>Ortalama: 81.67</b>', 'Gib aus derselben Liste den Durchschnitt (zwei Nachkommastellen) aus: <b>Ortalama: 81.67</b>'), starter: 'notlar = [70, 85, 90]\n', sol: 'notlar = [70, 85, 90]\nort = sum(notlar) / len(notlar)\nprint(f"Ortalama: {ort:.2f}")' },

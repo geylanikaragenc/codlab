@@ -14,7 +14,7 @@
 
   /* ---------- SQL: her derse kısa bir hikâye ---------- */
   const STORY = {
-    s1l1: T('Kordon Koleji’nde Selin Hoca öğrenci listesini kâğıttan veritabanına taşıdı. İlk iş: tabloları tanımak.', 'At Kordon College Selin moved the student list from paper to a database. First job: get to know the tables.', 'Am Kordon-Kolleg hat Selin die Schülerliste in eine Datenbank übertragen. Erste Aufgabe: die Tabellen kennenlernen.'),
+    s1l1: T('QuaTro Koleji’nde Selin Hoca öğrenci listesini kâğıttan veritabanına taşıdı. İlk iş: tabloları tanımak.', 'At QuaTro College Selin moved the student list from paper to a database. First job: get to know the tables.', 'Am QuaTro-Kolleg hat Selin die Schülerliste in eine Datenbank übertragen. Erste Aufgabe: die Tabellen kennenlernen.'),
     s1l2: T('Veli toplantısı için yalnızca ad ve sınıf lazım; gerisini göstermeye gerek yok.', 'For the parents’ evening only name and class are needed; nothing else.', 'Für den Elternabend braucht man nur Name und Klasse, sonst nichts.'),
     s1l3: T('Karne günü yaklaşıyor: en yüksek notlar listenin başında olsun.', 'Report day is coming: put the highest grades at the top.', 'Zeugnistag naht: Die besten Noten sollen oben stehen.'),
     s2l1: T('QuaTro Otel’in resepsiyonu dolu; Lale Hanım yalnızca boş odaları görmek istiyor.', 'QuaTro Hotel’s reception is busy; Lale only wants to see the free rooms.', 'Die Rezeption im QuaTro Hotel ist voll; Lale will nur freie Zimmer sehen.'),

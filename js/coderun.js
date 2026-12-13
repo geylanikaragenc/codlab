@@ -21,9 +21,99 @@
   CODE.msg = msg;
   const norm = (s) => String(s || '').toLocaleLowerCase('tr').replace(/\s+/g, ' ').trim();
 
+  /* ---------- HTML yapı denetimi ----------
+     Tarayıcı bozuk HTML'i sessizce onarır (ör. <title><head>…</head></title> yine de çalışır), bu yüzden kontrol
+     DOMParser'a bırakılmaz: etiketler tek tek okunur; açılış/kapanış sırası, iç içe yazım ve hangi etiketin nerede
+     durabileceği denetlenir. */
+  const HM = {
+    unknown: { tr: (t) => `<code>&lt;${t}&gt;</code> diye bir HTML etiketi yok. Yazımı kontrol et.`, en: (t) => `There is no HTML tag called <code>&lt;${t}&gt;</code>. Check the spelling.`, de: (t) => `Ein HTML-Tag <code>&lt;${t}&gt;</code> gibt es nicht. Prüfe die Schreibweise.` },
+    unclosed: { tr: (t) => `<code>&lt;${t}&gt;</code> açıldı ama kapatılmadı. Sonuna <code>&lt;/${t}&gt;</code> ekle.`, en: (t) => `<code>&lt;${t}&gt;</code> is opened but never closed. Add <code>&lt;/${t}&gt;</code>.`, de: (t) => `<code>&lt;${t}&gt;</code> wird geöffnet, aber nicht geschlossen. Ergänze <code>&lt;/${t}&gt;</code>.` },
+    order: { tr: (c, o) => `<code>&lt;/${c}&gt;</code> yanlış yerde: önce içerideki <code>&lt;${o}&gt;</code> kapanmalı. İç içe etiketler ters sırayla kapanır.`, en: (c, o) => `<code>&lt;/${c}&gt;</code> is in the wrong place: the inner <code>&lt;${o}&gt;</code> must close first. Nested tags close in reverse order.`, de: (c, o) => `<code>&lt;/${c}&gt;</code> steht falsch: Zuerst muss das innere <code>&lt;${o}&gt;</code> schließen. Verschachtelte Tags schließen in umgekehrter Reihenfolge.` },
+    stray: { tr: (c) => `<code>&lt;/${c}&gt;</code> kapatılıyor ama hiç açılmamış.`, en: (c) => `<code>&lt;/${c}&gt;</code> closes a tag that was never opened.`, de: (c) => `<code>&lt;/${c}&gt;</code> schließt ein Tag, das nie geöffnet wurde.` },
+    voidclose: { tr: (c) => `<code>&lt;${c}&gt;</code> kendi kendini kapatır; <code>&lt;/${c}&gt;</code> yazılmaz.`, en: (c) => `<code>&lt;${c}&gt;</code> is self-closing; don’t write <code>&lt;/${c}&gt;</code>.`, de: (c) => `<code>&lt;${c}&gt;</code> schließt sich selbst; schreib kein <code>&lt;/${c}&gt;</code>.` },
+    inside: { tr: (c, p) => `<code>&lt;${c}&gt;</code>, <code>&lt;${p}&gt;</code> içine yazılmaz.`, en: (c, p) => `<code>&lt;${c}&gt;</code> can’t go inside <code>&lt;${p}&gt;</code>.`, de: (c, p) => `<code>&lt;${c}&gt;</code> darf nicht in <code>&lt;${p}&gt;</code> stehen.` },
+    parent: { tr: (c, p) => `<code>&lt;${c}&gt;</code> yalnızca <code>&lt;${p}&gt;</code> içinde durabilir.`, en: (c, p) => `<code>&lt;${c}&gt;</code> can only go inside <code>&lt;${p}&gt;</code>.`, de: (c, p) => `<code>&lt;${c}&gt;</code> darf nur in <code>&lt;${p}&gt;</code> stehen.` },
+    textonly: { tr: (p) => `<code>&lt;${p}&gt;</code> içine yalnızca yazı yazılır, etiket konmaz.`, en: (p) => `<code>&lt;${p}&gt;</code> holds plain text only, no tags.`, de: (p) => `In <code>&lt;${p}&gt;</code> steht nur Text, keine Tags.` },
+    twice: { tr: (c) => `Bir sayfada yalnızca bir <code>&lt;${c}&gt;</code> olur.`, en: (c) => `A page has only one <code>&lt;${c}&gt;</code>.`, de: (c) => `Eine Seite hat nur ein <code>&lt;${c}&gt;</code>.` },
+    headfirst: { tr: '<code>&lt;head&gt;</code>, <code>&lt;body&gt;</code>’den önce gelir.', en: '<code>&lt;head&gt;</code> comes before <code>&lt;body&gt;</code>.', de: '<code>&lt;head&gt;</code> kommt vor <code>&lt;body&gt;</code>.' },
+    headtext: { tr: '<code>&lt;head&gt;</code> içine doğrudan yazı yazılmaz; sayfada görünecek yazılar <code>&lt;body&gt;</code> içine.', en: 'Don’t write text directly in <code>&lt;head&gt;</code>; visible text goes in <code>&lt;body&gt;</code>.', de: 'In <code>&lt;head&gt;</code> steht kein sichtbarer Text; der gehört in <code>&lt;body&gt;</code>.' },
+    selfclose: { tr: (c) => `<code>&lt;${c} /&gt;</code> biçiminde kapatılmaz; <code>&lt;${c}&gt;…&lt;/${c}&gt;</code> yaz.`, en: (c) => `<code>&lt;${c}&gt;</code> can’t self-close; write <code>&lt;${c}&gt;…&lt;/${c}&gt;</code>.`, de: (c) => `<code>&lt;${c}&gt;</code> schließt sich nicht selbst; schreib <code>&lt;${c}&gt;…&lt;/${c}&gt;</code>.` },
+    quote: { tr: (c) => `<code>&lt;${c}&gt;</code> etiketinde bir tırnak işareti kapanmamış.`, en: (c) => `A quote mark in the <code>&lt;${c}&gt;</code> tag isn’t closed.`, de: (c) => `In <code>&lt;${c}&gt;</code> ist ein Anführungszeichen nicht geschlossen.` },
+    broken: { tr: 'Bir etiket yarım kalmış: <code>&lt;</code> ile açılan etiket <code>&gt;</code> ile kapanmalı.', en: 'A tag is unfinished: a tag opened with <code>&lt;</code> must end with <code>&gt;</code>.', de: 'Ein Tag ist unvollständig: Was mit <code>&lt;</code> beginnt, endet mit <code>&gt;</code>.' }
+  };
+  const hm = (k, ...a) => { const v = pick(HM[k]); return typeof v === 'function' ? v(...a) : v; };
+  const KNOWN = new Set('a abbr address area article aside audio b base bdi bdo blockquote body br button canvas caption cite code col colgroup data datalist dd del details dfn dialog div dl dt em embed fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 head header hgroup hr html i iframe img input ins kbd label legend li link main map mark menu meta meter nav noscript object ol optgroup option output p param picture pre progress q rp rt ruby s samp script search section select slot small source span strong style sub summary sup svg table tbody td template textarea tfoot th thead time title tr track u ul var video wbr center font'.split(' '));
+  const VOID = new Set('area base br col embed hr img input link meta param source track wbr'.split(' '));
+  const OPT_END = new Set('thead tbody tfoot optgroup rt rp'.split(' ')); // ders amaçlı: p, li, td… da kapatılmalı
+  const RAW = new Set(['script', 'style', 'textarea', 'title']);
+  const BLOCK = new Set('address article aside blockquote details dialog div dl fieldset figure footer form h1 h2 h3 h4 h5 h6 header hgroup hr main menu nav ol p pre section table ul search'.split(' '));
+  const PHRASE = new Set('abbr b bdi bdo button cite code data dfn em i kbd label mark q s samp small span strong sub sup time u var h1 h2 h3 h4 h5 h6 p'.split(' '));
+  const HEADKIDS = new Set('title meta link style script base noscript template'.split(' '));
+  const PARENTS = { li: ['ul', 'ol', 'menu'], tr: ['table', 'thead', 'tbody', 'tfoot'], td: ['tr'], th: ['tr'], thead: ['table'], tbody: ['table'], tfoot: ['table'], caption: ['table'], colgroup: ['table'], col: ['colgroup', 'table'], option: ['select', 'datalist', 'optgroup'], optgroup: ['select'], dt: ['dl', 'div'], dd: ['dl', 'div'], figcaption: ['figure'], legend: ['fieldset'], summary: ['details'], source: ['video', 'audio', 'picture'], track: ['video', 'audio'], rt: ['ruby'], rp: ['ruby'], head: ['html'], body: ['html'] };
+  CODE.lintHTML = function (src) {
+    src = String(src);
+    const st = []; const seen = {}; let i = 0, hasBody = /<body[\s>]/i.test(src), hasHtml = /<html[\s>]/i.test(src);
+    const top = () => st[st.length - 1];
+    const text = (t) => { if (/\S/.test(t) && top() === 'head') return hm('headtext'); return null; };
+    while (i < src.length) {
+      const lt = src.indexOf('<', i);
+      if (lt < 0) { const e = text(src.slice(i)); if (e) return e; break; }
+      { const e = text(src.slice(i, lt)); if (e) return e; }
+      if (src.startsWith('<!--', lt)) { const end = src.indexOf('-->', lt + 4); i = end < 0 ? src.length : end + 3; continue; }
+      if (/^<!doctype/i.test(src.slice(lt, lt + 9))) { const end = src.indexOf('>', lt); if (end < 0) return hm('broken'); i = end + 1; continue; }
+      const m = /^<(\/?)([a-zA-Z][a-zA-Z0-9-]*)/.exec(src.slice(lt));
+      if (!m) { i = lt + 1; continue; } // yazı içindeki "<" (ör. 3 < 5)
+      // etiketin sonu: tırnak içindeki > sayılmaz
+      let j = lt + m[0].length, q = null;
+      for (; j < src.length; j++) { const c = src[j]; if (q) { if (c === q) q = null; } else if (c === '"' || c === "'") q = c; else if (c === '>') break; else if (c === '<') break; }
+      const name = m[2].toLowerCase(), close = !!m[1];
+      if (q) return hm('quote', name);
+      if (j >= src.length || src[j] !== '>') return hm('broken');
+      const raw = src.slice(lt, j + 1); i = j + 1;
+      if (!KNOWN.has(name)) return hm('unknown', name);
+      if (close) {
+        if (VOID.has(name)) return hm('voidclose', name);
+        if (!st.includes(name)) return hm('stray', name);
+        while (top() !== name) { if (OPT_END.has(top())) st.pop(); else return hm('order', name, top()); }
+        st.pop(); continue;
+      }
+      const par = top() || '';
+      if (name === 'html' && st.length) return hm('inside', 'html', par);
+      if ((name === 'head' || name === 'body' || name === 'html') && seen[name]) return hm('twice', name);
+      if (name === 'head' && seen.body) return hm('headfirst');
+      if (PARENTS[name] && !(PARENTS[name].includes(par) || (!par && !hasHtml && (name === 'head' || name === 'body')))) {
+        if (OPT_END.has(name) && par === name) st.pop(); // <li>…<li> gibi kapanmadan devam
+        else if (!(OPT_END.has(name) && OPT_END.has(par) && st.length > 1 && PARENTS[name].includes(st[st.length - 2]))) return hm('parent', name, PARENTS[name].join('&gt;, &lt;'));
+        else st.pop();
+      }
+      if (par === 'head' && !HEADKIDS.has(name)) return hm('inside', name, 'head');
+      if (HEADKIDS.has(name) && name !== 'script' && name !== 'style' && name !== 'template' && name !== 'noscript' && par && par !== 'head' && hasBody) return hm('parent', name, 'head');
+      if (BLOCK.has(name) && par && PHRASE.has(par)) return hm('inside', name, par);
+      if (name === 'a' && st.includes('a')) return hm('inside', 'a', 'a');
+      if (name === 'button' && st.includes('button')) return hm('inside', 'button', 'button');
+      seen[name] = true;
+      if (VOID.has(name)) continue;
+      if (/\/\s*>$/.test(raw) && name !== 'svg') return hm('selfclose', name);
+      if (RAW.has(name)) {
+        const end = src.toLowerCase().indexOf('</' + name, i);
+        const inner = end < 0 ? src.slice(i) : src.slice(i, end);
+        if ((name === 'title' || name === 'textarea') && /<\/?[a-zA-Z]/.test(inner)) return hm('textonly', name);
+        if (end < 0) return hm('unclosed', name);
+        i = src.indexOf('>', end) + 1 || src.length; continue;
+      }
+      st.push(name);
+    }
+    const left = st.filter(t => !OPT_END.has(t) && !(t === 'html' || t === 'head' || t === 'body') );
+    if (left.length) return hm('unclosed', left[left.length - 1]);
+    // html/head/body açıldıysa kapanmalı
+    const lb = st.filter(t => t === 'html' || t === 'head' || t === 'body');
+    if (lb.length) return hm('unclosed', lb[lb.length - 1]);
+    return null;
+  };
   /* ---------- HTML ---------- */
   CODE.checkHTML = function (src, ex) {
     if (!String(src).trim()) return { ok: false, msg: msg('empty') };
+    { const le = CODE.lintHTML(src); if (le) return { ok: false, msg: le }; }
     const doc = new DOMParser().parseFromString(src, 'text/html');
     for (const r of ex.req || []) {
       let fail = false;
@@ -70,8 +160,64 @@
     let els = []; try { els = Array.from(f.contentDocument.querySelectorAll(sel)); } catch (e) { }
     return els.map(e => f.contentWindow.getComputedStyle(e).getPropertyValue(prop).trim());
   });
+  /* CSS yazım denetimi: süslü parantez dengesi, eksik iki nokta/noktalı virgül, bilinmeyen özellik ya da geçersiz değer.
+     (Tarayıcı hatalı satırı sessizce atlar; bu yüzden hesaplanan stil tek başına yetmez.) */
+  const CM = {
+    brace: { tr: 'Süslü parantezler dengesiz: her <code>{</code> bir <code>}</code> ile kapanmalı.', en: 'Unbalanced braces: every <code>{</code> needs a <code>}</code>.', de: 'Klammern unausgeglichen: Jede <code>{</code> braucht eine <code>}</code>.' },
+    stray: { tr: (t) => `<code>${t}</code> bir kuralın içinde değil. Önce seçiciyi yaz, sonra <code>{ … }</code> içine özellikleri.`, en: (t) => `<code>${t}</code> isn’t inside a rule. Write a selector, then properties inside <code>{ … }</code>.`, de: (t) => `<code>${t}</code> steht in keiner Regel. Schreib zuerst einen Selektor, dann die Eigenschaften in <code>{ … }</code>.` },
+    colon: { tr: (t) => `<code>${t}</code> satırında <code>:</code> eksik. Biçim: <code>özellik: değer;</code>`, en: (t) => `<code>${t}</code> is missing a <code>:</code>. Format: <code>property: value;</code>`, de: (t) => `In <code>${t}</code> fehlt ein <code>:</code>. Form: <code>eigenschaft: wert;</code>` },
+    prop: { tr: (p) => `<code>${p}</code> diye bir CSS özelliği yok. Yazımı kontrol et.`, en: (p) => `There is no CSS property called <code>${p}</code>. Check the spelling.`, de: (p) => `Eine CSS-Eigenschaft <code>${p}</code> gibt es nicht. Prüfe die Schreibweise.` },
+    value: { tr: (p, v) => `<code>${p}: ${v}</code> geçersiz. Değeri kontrol et; iki özellik arasında <code>;</code> unutulmuş olabilir.`, en: (p, v) => `<code>${p}: ${v}</code> is invalid. Check the value; a <code>;</code> between two properties may be missing.`, de: (p, v) => `<code>${p}: ${v}</code> ist ungültig. Prüfe den Wert; vielleicht fehlt ein <code>;</code> zwischen zwei Eigenschaften.` },
+    sel: { tr: (t) => `<code>${t}</code> geçerli bir seçici değil.`, en: (t) => `<code>${t}</code> isn’t a valid selector.`, de: (t) => `<code>${t}</code> ist kein gültiger Selektor.` }
+  };
+  const cm = (k, ...a) => { const v = pick(CM[k]); return typeof v === 'function' ? v(...a) : v; };
+  const hEsc = (x) => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').slice(0, 60);
+  const splitTop = (str, ch) => { const out = []; let d = 0, q = null, cur = ''; for (const c of str) { if (q) { if (c === q) q = null; } else if (c === '"' || c === "'") q = c; else if (c === '(') d++; else if (c === ')') d--; else if (c === ch && d === 0) { out.push(cur); cur = ''; continue; } cur += c; } out.push(cur); return out; };
+  function lintDecls(body) {
+    for (let d of splitTop(body, ';')) {
+      d = d.trim(); if (!d) continue;
+      const k = d.indexOf(':'); if (k < 0) return cm('colon', hEsc(d));
+      const prop = d.slice(0, k).trim().toLowerCase(); let val = d.slice(k + 1).trim().replace(/\s*!important\s*$/i, '');
+      if (!/^(--[\w-]+|-?[a-z][a-z-]*)$/.test(prop)) return cm('prop', hEsc(prop));
+      if (prop.startsWith('--')) continue;
+      if (!val) return cm('value', hEsc(prop), '');
+      if (typeof CSS !== 'undefined' && CSS.supports) {
+        if (!CSS.supports(prop, 'initial') && !CSS.supports(prop, val)) return cm('prop', hEsc(prop));
+        if (!/var\(/i.test(val) && !CSS.supports(prop, val)) return cm('value', hEsc(prop), hEsc(val));
+      }
+    }
+    return null;
+  }
+  CODE.lintCSS = function (css) {
+    const src = String(css).replace(/\/\*[\s\S]*?\*\//g, ' ');
+    let depth = 0; for (const c of src) { if (c === '{') depth++; else if (c === '}') { depth--; if (depth < 0) return cm('brace'); } } if (depth) return cm('brace');
+    const block = (text, kf) => {
+      let i = 0;
+      while (i < text.length) {
+        const o = text.indexOf('{', i);
+        const head = (o < 0 ? text.slice(i) : text.slice(i, o)).trim();
+        if (o < 0) { if (head) { if (/^@import\b|^@charset\b/i.test(head)) return null; return cm('stray', hEsc(head)); } return null; }
+        // eşleşen kapanış
+        let d = 0, j = o; for (; j < text.length; j++) { if (text[j] === '{') d++; else if (text[j] === '}') { d--; if (!d) break; } }
+        const inner = text.slice(o + 1, j); i = j + 1;
+        const lead = head.replace(/^(@import[^;]*;|@charset[^;]*;)\s*/i, '');
+        if (/^@(media|supports|container|layer)\b/i.test(lead)) { const e = block(inner, false); if (e) return e; continue; }
+        if (/^@(-webkit-)?keyframes\b/i.test(lead)) { const e = block(inner, true); if (e) return e; continue; }
+        if (/^@font-face\b/i.test(lead)) continue;
+        if (/;/.test(lead)) return cm('stray', hEsc(lead.split(';')[0]));
+        if (!lead) return cm('sel', '');
+        if (!kf && typeof document !== 'undefined') { try { document.createDocumentFragment().querySelector(lead.replace(/::?(before|after|placeholder|selection|marker|first-line|first-letter)\b/gi, '')); } catch (e) { return cm('sel', hEsc(lead)); } }
+        if (kf && !/^((from|to|\d+(\.\d+)?%)\s*,?\s*)+$/i.test(lead)) return cm('sel', hEsc(lead));
+        if (/\{|\}/.test(inner)) return cm('brace');
+        const e = lintDecls(inner); if (e) return e;
+      }
+      return null;
+    };
+    return block(src, false);
+  };
   CODE.checkCSS = async function (css, ex) {
     if (!String(css).trim()) return { ok: false, msg: msg('empty') };
+    { const le = CODE.lintCSS(css); if (le) return { ok: false, msg: le }; }
     if (ex.cmp && ex.cmp.length) {
       const [fu, fs] = await Promise.all([frame(CODE.srcdoc('css', css, ex.html)), frame(CODE.srcdoc('css', ex.sol, ex.html))]);
       try {
@@ -169,6 +315,32 @@
     for (const [re, f] of tbl[L()] || tbl.tr) { const m = s.match(re); if (m) return f(...m) + ' <small class="mute">(' + G.UI.esc(raw.slice(0, 120)) + ')</small>'; }
     return G.UI.esc(raw);
   };
+  /* Serbest metin: görev belirli bir yazıyı istemiyorsa (soruda geçmiyorsa) çözümdeki metin parçaları (ör. "Merhaba")
+     çıktıda herhangi bir yazı olabilir. Görev bir yazıyı açıkça istiyorsa (ör. “QuaTro Kafe”) o yazı zorunlu kalır.
+     Sayılar, hesaplanan değerler ve noktalama aynen karşılaştırılır. */
+  const qText = (q) => (q && typeof q === 'object' ? Object.values(q).join(' \u0001 ') : String(q || '')).replace(/<[^>]*>/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').toLocaleLowerCase('tr');
+  CODE.freeParts = function (sol, q) {
+    const qt = qText(q), parts = [];
+    const re = /(?:\b[fF]|\$)?("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`)/g; let m;
+    while ((m = re.exec(String(sol)))) {
+      const body = m[1].slice(1, -1).replace(/\\n/g, '\n').replace(/\\t/g, '\t').replace(/\\(.)/g, '$1');
+      for (const frag of body.split(/\$?\{[^{}]*\}/)) for (const piece of frag.split(/\n/)) {
+        const t = piece.replace(/^[\s:;,.!?\-–—=>*#|()[\]]+|[\s:;,.!?\-–—=>*#|()[\]]+$/g, '');
+        if (!/\p{L}{3,}/u.test(t) && !/\s/.test(t)) continue;
+        if (qt.includes(t.toLocaleLowerCase('tr'))) continue;
+        parts.push(t);
+      }
+    }
+    return [...new Set(parts)].sort((x, y) => y.length - x.length);
+  };
+  const esc_re = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  CODE.looseMatch = function (got, want, free) {
+    if (!free.length) return false;
+    const toks = []; let w = want;
+    free.forEach((f, k) => { w = w.replace(new RegExp('(?<![\\p{L}\\p{N}])' + esc_re(f) + '(?![\\p{L}\\p{N}])', 'gu'), '\u0000' + k + '\u0000'); });
+    const pat = w.split(/\u0000(\d+)\u0000/).map((x, k) => k % 2 ? '([^\\n]+?)' : esc_re(x)).join('');
+    try { return new RegExp('^' + pat + '$').test(got); } catch (e) { return false; }
+  };
   CODE.checkRun = async function (lang, code, ex) {
     if (!String(code).trim()) return { ok: false, msg: msg('empty') };
     for (const h of ex.has || []) if (!h.re.test(code)) return { ok: false, msg: G.UI.esc(pick(h.msg)) };
@@ -179,7 +351,7 @@
       if (!first) first = u;
       if (!u.ok) return { ok: false, msg: u.timeout ? u.error : CODE.errText(lang, u.error), run: u };
       if (u.needInput) return { ok: false, msg: msg('py_noinput'), run: u };
-      if (clean(u.out) !== clean(s.out)) return { ok: false, msg: msg('py_out', inp.length ? msg('py_with', G.UI.esc(inp.join(', '))) : ''), run: u, want: s.out };
+      if (clean(u.out) !== clean(s.out) && !CODE.looseMatch(clean(u.out), clean(s.out), CODE.freeParts(ex.sol, ex.q))) return { ok: false, msg: msg('py_out', inp.length ? msg('py_with', G.UI.esc(inp.join(', '))) : ''), run: u, want: s.out };
     }
     return { ok: true, msg: '', run: first };
   };
@@ -193,7 +365,7 @@
       if (!first) first = u;
       if (!u.ok) return { ok: false, msg: u.timeout ? u.error : CODE.pyError(u.error), run: u };
       if (u.needInput) return { ok: false, msg: msg('py_noinput'), run: u };
-      if (clean(u.out) !== clean(s.out)) return { ok: false, msg: msg('py_out', inp.length ? msg('py_with', G.UI.esc(inp.join(', '))) : ''), run: u, want: s.out };
+      if (clean(u.out) !== clean(s.out) && !CODE.looseMatch(clean(u.out), clean(s.out), CODE.freeParts(ex.sol, ex.q))) return { ok: false, msg: msg('py_out', inp.length ? msg('py_with', G.UI.esc(inp.join(', '))) : ''), run: u, want: s.out };
     }
     return { ok: true, msg: '', run: first };
   };

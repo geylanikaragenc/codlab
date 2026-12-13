@@ -65,6 +65,7 @@
     if (n > 0) { S.hearts = Math.min(5, S.hearts + n); S.heartTs = S.hearts >= 5 ? Date.now() : S.heartTs + n * HEART_MS; save(); }
   }
   function addXp(n) {
+    if (n > 0 && (S.xp2Until || 0) > Date.now()) n *= 2; // çip dükkânından alınan Çift XP
     const t = today();
     if (S.today !== t) { S.today = t; S.todayXp = 0; }
     S.xp += n; S.todayXp += n; S.xpLog[t] = (S.xpLog[t] || 0) + n; const tk = S.track || 'sql'; S.trackXp[tk] = (S.trackXp[tk] || 0) + n;
@@ -142,6 +143,25 @@
     pushLayer(close); bg.addEventListener('click', closeTop);
     return { el: sh, close: closeTop };
   }
+  /* Önizleme penceresi: tarayıcı gibi açılır (sekmede <title>, adres çubuğu, yenile). getCode her yenilemede güncel kodu verir. */
+  function browserWin(lang, getCode, html) {
+    const pageTitle = () => {
+      const src = lang === 'html' ? getCode() : (html || '');
+      let t = ''; try { t = new DOMParser().parseFromString(src, 'text/html').title.trim(); } catch (x) { }
+      return t || I18(lang === 'css' ? 'QuaTro Kafe' : 'Adsız sayfa');
+    };
+    const ov = h(`<div class="bw-ov" role="dialog" aria-modal="true" aria-label="${esc(I18('Önizleme'))}"><div class="bw">
+      <div class="bw-top"><span class="bw-dots"><i></i><i></i><i></i></span><div class="bw-tab"><span class="bw-fav">${IC.globe}</span><span class="bw-tt"></span></div><button class="bw-x" type="button" aria-label="${esc(I18('Kapat'))}">${IC.x}</button></div>
+      <div class="bw-bar"><button class="bw-rl" type="button" aria-label="${esc(I18('Yenile'))}">${IC.refresh}</button><div class="bw-url notr"><span>🔒</span> codlab.quatro/${lang === 'css' ? 'stil' : 'index'}.html</div></div>
+      <iframe class="bw-frame" title="${esc(I18('Önizleme'))}"></iframe></div></div>`);
+    const draw = () => { const tt = pageTitle(); $('.bw-tt', ov).textContent = tt; $('.bw-tt', ov).title = tt; CODE.preview($('iframe', ov), lang, getCode(), html); };
+    document.body.appendChild(ov); draw(); sndTap();
+    pushLayer(() => ov.remove());
+    $('.bw-x', ov).addEventListener('click', closeTop);
+    $('.bw-rl', ov).addEventListener('click', () => { sndTap(); draw(); });
+    ov.addEventListener('click', (e) => { if (e.target === ov) closeTop(); });
+    setTimeout(() => $('.bw-x', ov).focus(), 30);
+  }
   function page(title, inner, opts) {
     opts = opts || {};
     const ov = h(`<div class="page"><div class="page-top"><button class="x" type="button" aria-label="Geri">${IC.back}</button><b>${esc(title)}</b><span></span></div><div class="page-body"><div class="wrap"></div></div></div>`);
@@ -172,7 +192,7 @@
   function quests() {
     const t = today();
     if (!S.q || S.q.day !== t) {
-      let seed = 0; for (const c of t + (P ? P.id : '')) seed = (seed * 31 + c.charCodeAt(0)) >>> 0;
+      let seed = 0; for (const c of t + (P ? P.id : '') + (S.qRerollDay === t && S.qSeed ? ':r' + S.qSeed : '')) seed = (seed * 31 + c.charCodeAt(0)) >>> 0;
       const R = SQ.rng(seed); const ids = Object.keys(QUESTS); const pick = [];
       while (pick.length < 3) { const id = ids[Math.floor(R() * ids.length)]; if (!pick.includes(id)) pick.push(id); }
       S.q = { day: t, items: pick.map(id => ({ id, p: 0, c: false })), bonus: false }; save();
@@ -218,6 +238,47 @@
     ['fn', 'Fonksiyonlar', ['COUNT(', 'SUM(', 'AVG(', 'MIN(', 'MAX(', 'ROUND(', 'UPPER(', 'LOWER(', 'LENGTH(', 'NVL(', 'ROW_NUMBER() OVER (', 'RANK() OVER (', 'PARTITION BY']],
     ['sym', 'Semboller', ['*', ',', "'", '(', ')', '.', ';']]
   ];
+  /* Diğer diller için de gruplu (filtreli) ifade çubuğu: başlığa dokununca yalnızca o gruptaki ifadeler açılır */
+  const LANGG = {
+    html: [['yap', 'Sayfa yapısı', ['<!DOCTYPE html>', '<html lang="tr">', '<head>', '<title>', '<meta charset="UTF-8">', '<meta name="viewport" content="width=device-width, initial-scale=1">', '<link rel="stylesheet" href="">', '<style>', '<body>']],
+      ['txt', 'Metin', ['<h1>', '<h2>', '<h3>', '<p>', '<strong>', '<em>', '<br>', '<hr>', '<span>', '<blockquote>', '<!--  -->']],
+      ['med', 'Bağlantı ve medya', ['<a href="">', '<img src="" alt="">', '<figure>', '<figcaption>', '<video controls>', '<audio controls>', '<source src="">', '<iframe src="">']],
+      ['lst', 'Liste ve tablo', ['<ul>', '<ol>', '<li>', '<table>', '<caption>', '<thead>', '<tbody>', '<tr>', '<th>', '<td>']],
+      ['frm', 'Form', ['<form>', '<label for="">', '<input type="text">', '<input type="email">', '<input type="checkbox">', '<textarea>', '<select>', '<option>', '<button type="submit">']],
+      ['sec', 'Bölümler', ['<header>', '<nav>', '<main>', '<section>', '<article>', '<aside>', '<footer>', '<div>']],
+      ['att', 'Öznitelikler', ['class=""', 'id=""', 'href=""', 'src=""', 'alt=""', 'type=""', 'name=""', 'placeholder=""', 'required', 'target="_blank"', 'lang=""']],
+      ['sym', 'Semboller', ['</>', '<', '>', '</', '/>', '=', '"']]],
+    css: [['sel', 'Seçiciler', ['.', '#', '*', ':root', ':hover', ':focus', '::before', '>', ',', '@media (max-width: 600px)']],
+      ['txt', 'Renk ve yazı', ['color: ', 'background-color: ', 'background: ', 'font-size: ', 'font-family: ', 'font-weight: ', 'text-align: ', 'line-height: ', 'text-decoration: ']],
+      ['box', 'Kutu modeli', ['padding: ', 'margin: ', 'border: ', 'border-radius: ', 'width: ', 'max-width: ', 'height: ', 'box-sizing: border-box;']],
+      ['lay', 'Yerleşim', ['display: ', 'flex', 'grid', 'gap: ', 'justify-content: ', 'align-items: ', 'flex-direction: ', 'grid-template-columns: ', 'position: ', 'top: ', 'left: ', 'z-index: ']],
+      ['fx', 'Efektler', ['transition: ', 'transform: ', 'opacity: ', 'box-shadow: ', 'animation: ', '@keyframes ', 'var(--']],
+      ['unit', 'Değerler', ['px', '%', 'rem', 'em', 'vh', 'fr', 'auto', 'center', 'none', 'solid', '#']],
+      ['sym', 'Semboller', ['{', '}', ':', ';', '(', ')']]],
+    python: [['io', 'Girdi ve çıktı', ['print(', 'input(', 'int(', 'float(', 'str(', 'f"{', 'round(']],
+      ['cond', 'Koşullar', ['if ', 'elif ', 'else:', '==', '!=', '>=', '<=', 'and ', 'or ', 'not ']],
+      ['loop', 'Döngüler', ['for ', ' in ', 'range(', 'while ', 'break', 'continue']],
+      ['fn', 'Fonksiyonlar', ['def ', 'return ', 'len(', 'sum(', 'max(', 'min(', 'sorted(', 'class ', 'self']],
+      ['data', 'Veri', ['[', ']', '{', '}', '.append(', '.items()', '.get(', '.upper()', '.lower()', '.split(', 'True', 'False', 'None']],
+      ['sym', 'Semboller', ['(', ')', ':', '=', '"', ',', '    ']]],
+    js: [['io', 'Çıktı ve girdi', ['console.log(', 'prompt(', 'Number(', 'String(', '`${', '.toFixed(']],
+      ['var', 'Değişkenler', ['let ', 'const ', '=', '===', '!==', 'true', 'false', 'null', 'undefined']],
+      ['cond', 'Koşullar', ['if (', 'else ', '&&', '||', '!', 'switch (', 'case ', 'break;']],
+      ['loop', 'Döngüler', ['for (', ' of ', 'while (', 'break', 'continue']],
+      ['fn', 'Fonksiyonlar', ['function ', 'return ', '=>', '.map(', '.filter(', '.forEach(', '.reduce(', '.push(', '.length', '.includes(', 'Math.']],
+      ['sym', 'Semboller', ['(', ')', '{', '}', '[', ']', ';', '"', "'", '`', ',']]],
+    cs: [['io', 'Çıktı ve girdi', ['Console.WriteLine(', 'Console.Write(', 'Console.ReadLine()', 'int.Parse(', 'double.Parse(', '$"{']],
+      ['type', 'Türler', ['int ', 'double ', 'string ', 'bool ', 'var ', 'new ', 'List<', 'Dictionary<', 'true', 'false']],
+      ['cond', 'Koşullar', ['if (', 'else ', '==', '!=', '&&', '||', 'switch (', 'case ', 'break;']],
+      ['loop', 'Döngüler', ['for (', 'foreach (', ' in ', 'while (', 'break', 'continue']],
+      ['fn', 'Metotlar ve sınıflar', ['static ', 'void ', 'return ', 'class ', 'public ', 'private ', '.Length', '.Count', '.Add(', 'Math.']],
+      ['sym', 'Semboller', [';', '{', '}', '(', ')', '[', ']', '"', '=', '    ']]],
+    robot: [['move', 'Hareket', ['ileri(', 'geri(', 'saga_don()', 'sola_don()']],
+      ['sense', 'Sensörler', ['engel_var()', 'hedefte()', 'cizgi("', 'isik_seviyesi()', 'pil_var()', 'mesafe()']],
+      ['act', 'Eylemler', ['pil_al()', 'isik("', 'ses("', 'led(', 'led_temizle()', 'ekran("', 'bekle(']],
+      ['flow', 'Akış', ['for ', ' in ', 'range(', 'while ', 'not ', 'if ', 'elif ', 'else:', 'def ', 'return ', 'break']],
+      ['sym', 'Semboller', ['(', ')', ':', '=', '"', '    ']]]
+  };
   const POOL = {
     html: 'html head body title meta link h1 h2 h3 h4 p br hr a img ul ol li div span strong em header nav main section article footer form input label button select option textarea table thead tbody tr th td href src alt class id type for name value placeholder required target width height colspan lang charset'.split(' '),
     css: 'color background background-color font-size font-family font-weight text-align line-height padding padding-top padding-left padding-right padding-bottom margin margin-top margin-left margin-right margin-bottom border border-bottom border-radius width max-width height display flex grid inline-block block none justify-content align-items flex-direction gap grid-template-columns repeat transition text-decoration box-sizing border-box center space-between column bold solid dashed dotted'.split(' '),
@@ -233,11 +294,11 @@
     const ta = $('textarea', el), pre = $('pre', el), chips = $('.chips', el);
     const paint = (v) => lang === 'sql' ? hl(v) : UI.hlLang(v, lang);
     const curWord = () => { const s = ta.selectionStart ?? ta.value.length; const m = ta.value.slice(0, s).match(lang === 'css' ? /([A-Za-z_-][\w-]*)$/ : /([A-Za-z_][\w.]*)$/); return m ? m[1] : ''; };
-    let openG = null; const grouped = lang === 'sql';
+    let openG = null; const grouped = lang === 'sql' || !!LANGG[lang];
     if (grouped) chips.classList.add('grouped');
     const dbTables = () => { const t = typeof opts.tables === 'function' ? opts.tables() : opts.tables; return (t && t.length ? t : ['employees', 'departments', 'jobs', 'locations', 'countries', 'regions']).slice(); };
     const dbCols = () => { const db = typeof opts.db === 'function' ? opts.db() : opts.db; if (!db) return []; const out = new Set(); dbTables().forEach(t => { try { (db.exec(`select name from pragma_table_info('${t}')`)[0]?.values || []).forEach(r => out.add(String(r[0]).toLowerCase())); } catch (e) { } }); return [...out]; };
-    const groups = () => [['tbl', 'Tablolar', dbTables()]].concat(opts.db ? [['col', 'Sütunlar', dbCols()]] : []).concat(SQLG);
+    const groups = () => lang !== 'sql' ? LANGG[lang] : [['tbl', 'Tablolar', dbTables()]].concat(opts.db ? [['col', 'Sütunlar', dbCols()]] : []).concat(SQLG);
     const drawChips = () => {
       const w = curWord(); let list = CHIPS[lang] || CHIPS.sql, sugg = false;
       if (w.length >= 2) {
@@ -247,10 +308,10 @@
         if (m.length) { list = m; sugg = true; }
       }
       if (grouped) {
-        const G = groups(); const chip = (c, cls, s1) => `<button class="chip ${cls}" type="button" data-s="${s1}" data-v="${esc(c)}">${esc(c)}</button>`;
-        const sg = sugg ? `<div class="cg-row sg">${list.map(c => chip(UI.KW.has(c) ? c.toUpperCase() : c, 'sg', 1)).join('')}</div>` : '';
+        const G = groups(); const chip = (c, cls, s1) => `<button class="chip ${cls}" type="button" data-s="${s1}" data-v="${esc(c)}"${c === '</>' ? ` aria-label="${esc(I18('Son açılan etiketi kapat'))}"` : ''}>${esc(c === '    ' ? '⇥ tab' : c)}</button>`;
+        const sg = sugg ? `<div class="cg-row sg">${list.map(c => chip(lang === 'sql' && UI.KW.has(c) ? c.toUpperCase() : c, 'sg', 1)).join('')}</div>` : '';
         const g = G.find(x => x[0] === openG);
-        chips.innerHTML = sg + `<div class="cg-heads">${G.map(([id, t, l]) => `<button class="cg-h ${openG === id ? 'on' : ''}" type="button" data-g="${id}" aria-expanded="${openG === id}">${esc(I18(t))}<small>${l.length}</small>${IC.chev || '▾'}</button>`).join('')}</div>` + (g ? `<div class="cg-row">${g[2].map(c => chip(c, g[0] === 'tbl' || g[0] === 'col' ? 'tb notr' : g[0] === 'sym' ? '' : 'k', 0)).join('')}</div>` : '');
+        chips.innerHTML = sg + `<div class="cg-heads">${G.map(([id, t, l]) => `<button class="cg-h ${openG === id ? 'on' : ''}" type="button" data-g="${id}" aria-expanded="${openG === id}">${esc(I18(t))}<small>${l.length}</small>${IC.chev || '▾'}</button>`).join('')}</div>` + (g ? `<div class="cg-row">${g[2].map(c => chip(c, g[0] === 'tbl' || g[0] === 'col' ? 'tb notr' : g[0] === 'sym' || g[0] === 'unit' ? '' : 'k notr', 0)).join('')}</div>` : '');
         return;
       }
       chips.innerHTML = list.map(c => `<button class="chip ${sugg ? 'sg' : /^[A-Z]/.test(c) || /^<|^(if|for|def|while|print)/.test(c) ? 'k' : ''}" type="button" data-s="${sugg ? 1 : 0}" data-v="${esc(c)}">${esc(sugg && lang === 'sql' && UI.KW.has(c) ? c.toUpperCase() : c === '    ' ? '⇥ tab' : c)}</button>`).join('');
@@ -298,7 +359,8 @@
       const start = s - w.length; const t = keepPrefix + word + (lang === 'sql' ? ' ' : '');
       ta.value = v.slice(0, start) + t + v.slice(s); const p = start + t.length; ta.setSelectionRange(p, p); sync(); ta.focus({ preventScroll: true });
     }
-    chips.addEventListener('click', (e) => { const gh = e.target.closest('.cg-h'); if (gh) { openG = openG === gh.dataset.g ? null : gh.dataset.g; sndTap(); drawChips(); return; } const b = e.target.closest('.chip'); if (!b) return; sndTap(); if (b.dataset.s === '1') complete(b.dataset.v); else insert(b.dataset.v); });
+    const openTag = () => { const st = []; const v = ta.value.slice(0, ta.selectionStart ?? ta.value.length).replace(/<!--[\s\S]*?-->/g, ''); const re = /<(\/?)([a-zA-Z][\w-]*)[^<>]*?(\/?)>/g; let m; while ((m = re.exec(v))) { const n = m[2].toLowerCase(); if (/^(br|img|input|meta|link|hr|source|area|col|wbr|track|base|embed)$/.test(n) || m[3]) continue; if (m[1]) { const k = st.lastIndexOf(n); if (k >= 0) st.length = k; } else st.push(n); } return st.pop(); };
+    chips.addEventListener('click', (e) => { const gh = e.target.closest('.cg-h'); if (gh) { openG = openG === gh.dataset.g ? null : gh.dataset.g; sndTap(); drawChips(); return; } const b = e.target.closest('.chip'); if (!b) return; sndTap(); if (b.dataset.s === '1') complete(b.dataset.v); else if (b.dataset.v === '</>') { const t = openTag(); if (t) insert('</' + t + '>', true); else toast(I18('Kapatılacak açık etiket yok.')); } else insert(b.dataset.v); });
     const api = { get: () => ta.value, set: (v) => { ta.value = v; errLine = 0; sync(); }, insert, focus: () => ta.focus(), el, mark: (n) => { errLine = n > 0 && n <= ta.value.split('\n').length ? n : 0; pre.innerHTML = paintLines(ta.value); } };
     api.set(initial || ''); activeEditor = api;
     return api;
@@ -396,7 +458,7 @@
   }
   const SHORT = { sql: 'SQL', html: 'HTML', css: 'CSS', python: 'Py', javascript: 'JS', csharp: 'C#', robotik: 'Robo' };
   function renderTop() {
-    if (!P) return; refill(); const tr = curTrack();
+    if (!P) return; refill(); testerBoost(); const tr = curTrack();
     UI.avatarMine = UI.avKey0(P.avatar);
     $('#stats').innerHTML = `<button class="track-chip" type="button" data-a="track" style="--tc:${tr.color}" aria-label="${esc(I18('Kursu değiştir') + ': ' + tr.name)}">${IC[tr.icon]}<b>${esc(tr.name)}</b><i class="sn notr">${esc(SHORT[tr.id] || tr.name)}</i></button><button class="stat streak" type="button" data-a="streak" aria-label="${esc(I18('Seri') + ': ' + streakNow() + ' ' + I18('gün'))}">${IC.pulse}${streakNow()}</button><button class="stat gem" type="button" data-a="shop" aria-label="${esc(S.gems + ' ' + I18('çip') + ', ' + I18('mağaza'))}">${IC.chip}${S.gems}</button><button class="stat heart ${S.hearts <= 1 ? 'low' : ''}" type="button" data-a="shop" aria-label="${esc(I18('Enerji') + ': ' + S.hearts + '/5')}">${IC.energy}${S.hearts}</button><button class="me-btn" type="button" data-a="me" aria-label="Profil">${UI.avatar(P.avatar, 36)}</button>`;
   }
@@ -425,11 +487,13 @@
   }
   /* ---------- Market: Premium (Google Play ile; satın alım sunucuda doğrulanınca etkinleşir) + Çip dükkânı ---------- */
   const PREMIUM = [
-    { id: 'vip_monthly', kind: 'vip', name: 'CodLab VIP · Aylık', price: '79,99 ₺', per: 'ay', tag: '' },
-    { id: 'vip_yearly', kind: 'vip', name: 'CodLab VIP · Yıllık', price: '599,99 ₺', per: 'yıl', tag: '%37 indirim' },
-    { id: 'remove_ads', kind: 'ads', name: 'Reklamsız', price: '149,99 ₺', per: 'tek seferlik', tag: '' }
+    { id: 'vip_monthly', kind: 'vip', name: 'CodLab VIP · Aylık', price: '149,99 ₺', per: 'ay', tag: '' },
+    { id: 'vip_yearly', kind: 'vip', name: 'CodLab VIP · Yıllık', price: '1.199,99 ₺', per: 'yıl', tag: '%33 indirim' },
+    { id: 'remove_ads', kind: 'ads', name: 'Reklamsız', price: '79,99 ₺', per: 'tek seferlik', tag: '' }
   ];
-  const CHIP_PACKS = [['chips_500', 500, 0, '29,99 ₺'], ['chips_1200', 1200, 100, '59,99 ₺'], ['chips_3000', 3000, 450, '129,99 ₺'], ['chips_7000', 7000, 1400, '249,99 ₺']];
+  const CHIP_PACKS = [['chips_500', 500, 0, '49,99 ₺'], ['chips_1200', 1200, 100, '109,99 ₺'], ['chips_3000', 3000, 450, '254,99 ₺'], ['chips_7000', 7000, 1400, '559,99 ₺']];
+  // Gerçek parayla alınan takviyeler (Play Faturalandırma ile etkinleşir); çiple satılmaz
+  const BOOSTS = [['refill_energy', 'Enerjiyi doldur', 'Beş enerji hücresinin hepsi anında dolar.', '49,99 ₺', 'energy', 'var(--good)'], ['streak_freeze', 'Seri dondurucu', 'Bir gün ders yapmazsan serin bozulmaz. En fazla 2 tane taşıyabilirsin.', '99,99 ₺', 'ice', 'var(--sig)']];
   const VIP_PERKS = ['Sınırsız enerji: hata yapınca ders kesilmez', 'Her ay 2 seri dondurucu hediye', 'Özel VIP teması, profil çerçevesi ve rozeti', 'Reklamsız kullanım', 'Her gün ek çip ödülü'];
   function premiumInfo(name) {
     const box = h(`<div style="text-align:center"><div style="color:var(--gold);width:52px;margin:0 auto">${IC.crown}</div><h3 style="margin:6px 0">${esc(I18(name))}</h3>
@@ -443,6 +507,7 @@
     page(I18('Market'), w);
     let tab = tab0 || 0; const body = $('.mkt-body', w);
     const premium = () => {
+      if (isTester()) body.appendChild(h(`<div class="card mkt-active">${IC.shield}<span>${esc(I18('Test hesabı: tüm dersler, lablar, ödüller ve VIP ayrıcalıkları açık; enerji ve çip sınırsız.'))}</span></div>`));
       body.appendChild(h(`<div class="card mkt-vip"><div class="mkt-vh">${IC.crown}<div><b>CodLab VIP</b><small>${esc(I18('Öğrenmeyi hızlandıran ayrıcalıklar'))}</small></div></div>
         <ul>${VIP_PERKS.map(x => `<li>${IC.check}${esc(I18(x))}</li>`).join('')}</ul><div class="mkt-plans"></div></div>`));
       PREMIUM.filter(p => p.kind === 'vip').forEach(p => {
@@ -453,32 +518,57 @@
       const ar = h(`<div class="shop-row"><div class="si" style="color:var(--sig)">${IC.shield}</div><div style="flex:1"><b>${esc(I18(ad.name))}</b><p>${esc(I18('Tek seferlik alım; uygulamadaki tüm reklamları kalıcı olarak kapatır. Şu an CodLab’de reklam yok; reklam eklenirse bu paket etkinleşir.'))}</p></div><button class="btn small ghost" type="button">${esc(ad.price)}</button></div>`);
       $('button', ar).addEventListener('click', () => premiumInfo(ad.name));
       body.appendChild(h(`<div class="sec-title">${esc(I18('Reklamsız kullanım'))}</div>`)); body.appendChild(ar);
-      body.appendChild(h(`<div class="sec-title">${esc(I18('Elmas paketleri'))} <span class="mute" style="font:600 12px var(--sans)">${esc(I18('uygulamada çip olarak geçer'))}</span></div>`));
+      body.appendChild(h(`<div class="sec-title">${esc(I18('Çip paketleri'))}</div>`));
       const g = h('<div class="mkt-packs"></div>');
       CHIP_PACKS.forEach(([id, n, bonus, price], i) => {
-        const b = h(`<button type="button" class="mkt-pack">${bonus ? `<em>+${bonus} ${esc(I18('hediye'))}</em>` : ''}<span class="mkt-gems">${IC.gem}${'<i></i>'.repeat(i)}</span><b>${n.toLocaleString('tr-TR')}</b><small>${esc(I18('çip'))}</small><span class="mkt-price">${esc(price)}</span></button>`);
+        const b = h(`<button type="button" class="mkt-pack">${bonus ? `<em>+${bonus} ${esc(I18('hediye'))}</em>` : ''}<span class="mkt-gems">${IC.chip}${'<i></i>'.repeat(i)}</span><b>${n.toLocaleString('tr-TR')}</b><small>${esc(I18('çip'))}</small><span class="mkt-price">${esc(price)}</span></button>`);
         b.addEventListener('click', () => premiumInfo(`${n} ${I18('çip')}`)); g.appendChild(b);
       });
       body.appendChild(g);
+      body.appendChild(h(`<div class="sec-title">${esc(I18('Takviyeler'))}</div>`));
+      BOOSTS.forEach(([id, t, d, price, ic, col]) => {
+        const r = h(`<div class="shop-row"><div class="si" style="color:${col}">${IC[ic]}</div><div style="flex:1"><b>${esc(I18(t))}</b><p>${esc(I18(d))}</p></div><button class="btn small ghost" type="button">${esc(price)}</button></div>`);
+        $('button', r).addEventListener('click', () => premiumInfo(t)); body.appendChild(r);
+      });
       body.appendChild(h(`<p class="sub mkt-legal">${esc(I18('Fiyatlara KDV dahildir. Abonelikler Google Play hesabından istediğin an iptal edilebilir; iptal, dönem sonunda geçerli olur. Dijital içerik anında teslim edildiği için, onayınla cayma hakkı kullanılamaz. Ayrıntılar Kullanım Koşulları’nda.'))}</p>`));
     };
     const chips = () => {
+      const xpLeft = () => Math.max(0, Math.ceil(((S.xp2Until || 0) - Date.now()) / 60e3));
       const items = [
-        ['hearts', 'Enerjiyi doldur', 'Beş enerji hücresinin hepsi dolar.', 40, IC.energy, 'var(--good)', () => S.hearts < 5, 'Enerjin zaten dolu.'],
-        ['freeze', 'Seri dondurucu', 'Bir gün ders yapmazsan serin bozulmaz. En fazla 2 tane taşıyabilirsin.', 100, IC.ice, 'var(--sig)', () => S.freezes < 2, 'Zaten 2 dondurucun var.']
+        ['xp15', 'Çift XP · 15 dakika', 'Sonraki 15 dakika boyunca kazandığın XP iki katına çıkar.', 100, IC.bolt || IC.star, 'var(--gold)', () => true, ''],
+        ['xp60', 'Çift XP · 1 saat', 'Bir saat boyunca kazandığın XP iki katına çıkar.', 300, IC.bolt || IC.star, 'var(--gold)', () => true, ''],
+        ['qreset', 'Görevleri yenile', 'Bugünün günlük görevleri yeni görevlerle değişir.', 60, IC.shuffle, 'var(--sig)', () => !(S.qRerollDay === today()), 'Görevleri bugün zaten yeniledin.']
       ];
       body.appendChild(h(`<div class="card ach-top"><div class="si" style="color:var(--gold);width:40px">${IC.chip}</div><div style="flex:1"><b class="big">${S.gems}</b><p class="sub" style="margin:2px 0 0">${esc(I18('çipin var. Ders, görev, lab, proje ve rozetlerden kazanırsın.'))}</p></div></div>`));
       const box = h('<div class="shop"></div>'); body.appendChild(box);
+      if (xpLeft()) box.appendChild(h(`<div class="card mkt-active">${IC.bolt || IC.star}<span>${esc(I18('Çift XP etkin'))} · ${xpLeft()} ${esc(I18('dk'))}</span></div>`));
+      box.appendChild(h(`<div class="sec-title" style="margin:4px 0 6px">${esc(I18('Güçlendiriciler'))}</div>`));
       items.forEach(([id, t, d, price, ic, col, can, why]) => {
         const row = h(`<div class="shop-row"><div class="si" style="color:${col}">${ic}</div><div style="flex:1"><b>${esc(I18(t))}</b><p>${esc(I18(d))}</p></div><button class="btn small" type="button">${IC.chip}${price}</button></div>`);
         $('button', row).addEventListener('click', () => {
           if (!can()) return toast(I18(why));
           if (S.gems < price) return toast(I18('Yeterli çipin yok. Görevleri tamamlayarak kazanabilirsin.'));
-          S.gems -= price; if (id === 'hearts') { S.hearts = 5; S.heartTs = Date.now(); } if (id === 'freeze') S.freezes++;
+          S.gems -= price;
+          if (id === 'xp15' || id === 'xp60') S.xp2Until = Math.max(Date.now(), S.xp2Until || 0) + (id === 'xp15' ? 15 : 60) * 60e3;
+          if (id === 'qreset') { S.qRerollDay = today(); S.qSeed = (S.qSeed || 0) + 1; S.q = null; }
           save(); renderTop(); sndWin(); toast(I18('Satın alındı!')); render();
         });
         box.appendChild(row);
       });
+      const cosRow = (key, name, price, prevHTML) => {
+        const own = (S.unlock || []).includes(key);
+        const row = h(`<div class="shop-row"><div class="si cos-si">${prevHTML}</div><div style="flex:1"><b>${esc(I18(name))}</b><p>${own ? esc(I18('Sende var · Ödüller’den seç')) : esc(I18('Ödüller sayfasından kullanılır'))}</p></div>${own ? `<span class="q-ok">${IC.check}</span>` : `<button class="btn small" type="button">${IC.chip}${price}</button>`}</div>`);
+        const b = $('button', row); b && b.addEventListener('click', () => cosBuy(key, render)); box.appendChild(row);
+      };
+      const secT = (t) => box.appendChild(h(`<div class="sec-title" style="margin:14px 0 6px">${esc(I18(t))}</div>`));
+      secT('Uygulama temaları');
+      SKINS.filter(x => CHIP_COS['skin:' + x[0]]).forEach(([id, nm, c]) => cosRow('skin:' + id, nm, CHIP_COS['skin:' + id], `<span class="skin-sw mini" style="background:${c.bg}"><i style="background:${c.card}"></i><i style="background:${c.pri}"></i><i style="background:${c.sig}"></i></span>`));
+      secT('Profil arka planları');
+      PBG.filter(x => CHIP_COS['bg:' + x[0]]).forEach(([id, nm]) => cosRow('bg:' + id, nm, CHIP_COS['bg:' + id], `<span class="pbg-sw mini pbg-${id}"></span>`));
+      secT('Profil çerçeveleri');
+      FRAMES.filter(x => CHIP_COS['frame:' + x[0]]).forEach(([id, nm]) => cosRow('frame:' + id, nm, CHIP_COS['frame:' + id], `<span class="pfr fr-${id}">${UI.avatar(P.avatar, 34)}</span>`));
+      secT('Unvanlar');
+      TITLES.filter(x => CHIP_COS['title:' + x[0]]).forEach(([id, nm]) => cosRow('title:' + id, nm, CHIP_COS['title:' + id], `<span style="color:var(--gold)">${IC.crown}</span>`));
       box.appendChild(h(`<div class="sec-title" style="margin:14px 0 6px">${esc(I18('Robot parçaları'))}</div>`));
       AV_SHOP.forEach(([k, v, t, price]) => {
         const own = avOwned(k, v);
@@ -516,7 +606,8 @@
   /* ---------- Ödüller: robot parçaları, profil arka planı, uygulama teması, profil çerçevesi, unvan ----------
      Bunlar çiple alınmaz; her biri belirli bir başarımla açılır (RW: rozet adı → ödül anahtarları). */
   const PBG = [['none', 'Varsayılan'], ['xmas', 'Noel'], ['newyear', 'Yeni yıl'], ['halloween', 'Cadılar'], ['night', 'Gece kuşu'], ['sunrise', 'Gün doğumu'], ['matrix', 'Matrix'], ['space', 'Uzay'], ['ocean', 'Okyanus'], ['gold', 'Altın'],
-    ['aurora', 'Kutup ışıkları'], ['sakura', 'Sakura'], ['lava', 'Lav'], ['forest', 'Orman'], ['circuit', 'Devre kartı'], ['galaxy', 'Galaksi'], ['desert', 'Çöl'], ['ice', 'Buzul'], ['neon', 'Neon'], ['rainbow', 'Gökkuşağı']];
+    ['aurora', 'Kutup ışıkları'], ['sakura', 'Sakura'], ['lava', 'Lav'], ['forest', 'Orman'], ['circuit', 'Devre kartı'], ['galaxy', 'Galaksi'], ['desert', 'Çöl'], ['ice', 'Buzul'], ['neon', 'Neon'], ['rainbow', 'Gökkuşağı'],
+    ['waves', 'Dalgalar'], ['grid', 'Izgara'], ['stars', 'Yıldızlı gece'], ['dusk', 'Alacakaranlık'], ['candyb', 'Pamuk şeker']];
   // Uygulama temaları: koyu modda bütün yüzeyleri, aydınlık modda vurgu rengini değiştirir
   const SKINS = [['none', 'Gece atölyesi'],
     ['ocean', 'Okyanus', { pri: '#0ea5c6', pri2: '#0b7f99', sig: '#7dd3fc', bg: '#071419', bg2: '#0a1a21', card: '#0e222b', card2: '#132c37', line: '#1c3a47', line2: '#25495a' }],
@@ -526,10 +617,15 @@
     ['candy', 'Şeker', { pri: '#f472b6', pri2: '#db2777', sig: '#a5f3fc', bg: '#140c16', bg2: '#1a101d', card: '#211526', card2: '#2a1b31', line: '#3a2742', line2: '#4a3254' }],
     ['midnight', 'Gece mavisi', { pri: '#4d8dff', pri2: '#2f6ae0', sig: '#93c5fd', bg: '#060a16', bg2: '#09101f', card: '#0e1629', card2: '#131d34', line: '#1d2a48', line2: '#27365a' }],
     ['lava', 'Lav', { pri: '#ef4444', pri2: '#b91c1c', sig: '#fbbf24', bg: '#120707', bg2: '#180a09', card: '#200e0d', card2: '#2a1311', line: '#3d1c19', line2: '#4f2420' }],
-    ['royal', 'Kraliyet', { pri: '#c9a227', pri2: '#9c7a12', sig: '#c4b5fd', bg: '#0d0a14', bg2: '#120e1b', card: '#191325', card2: '#21192f', line: '#30254a', line2: '#3d2f5c' }]];
-  const FRAMES = [['none', 'Çerçevesiz'], ['bronze', 'Bronz'], ['silver', 'Gümüş'], ['gold', 'Altın'], ['diamond', 'Elmas'], ['neon', 'Neon'], ['fire', 'Alev'], ['rainbow', 'Gökkuşağı'], ['circuit', 'Devre']];
+    ['royal', 'Kraliyet', { pri: '#c9a227', pri2: '#9c7a12', sig: '#c4b5fd', bg: '#0d0a14', bg2: '#120e1b', card: '#191325', card2: '#21192f', line: '#30254a', line2: '#3d2f5c' }],
+    ['mint', 'Nane', { pri: '#2dd4bf', pri2: '#0f9f8f', sig: '#a7f3d0', bg: '#061311', bg2: '#081917', card: '#0d211e', card2: '#122a26', line: '#1b3c36', line2: '#244b44' }],
+    ['coffee', 'Kahve', { pri: '#c08552', pri2: '#94603a', sig: '#f3d9b1', bg: '#110c09', bg2: '#16100c', card: '#1e1611', card2: '#261c16', line: '#3a2b21', line2: '#48362a' }],
+    ['berry', 'Böğürtlen', { pri: '#a855f7', pri2: '#7e22ce', sig: '#f0abfc', bg: '#0f0716', bg2: '#140a1d', card: '#1b0f27', card2: '#231431', line: '#341f48', line2: '#422a5b' }],
+    ['steel', 'Çelik', { pri: '#94a3b8', pri2: '#64748b', sig: '#e2e8f0', bg: '#0a0c10', bg2: '#0d1015', card: '#13171e', card2: '#191e27', line: '#262d39', line2: '#323b4a' }]];
+  const FRAMES = [['none', 'Çerçevesiz'], ['bronze', 'Bronz'], ['silver', 'Gümüş'], ['gold', 'Altın'], ['diamond', 'Elmas'], ['neon', 'Neon'], ['fire', 'Alev'], ['rainbow', 'Gökkuşağı'], ['circuit', 'Devre'], ['mint', 'Nane'], ['violet', 'Mor ışık'], ['pixel', 'Piksel'], ['sun', 'Güneş']];
   const TITLES = [['none', 'Unvan yok'], ['sorgu', 'Sorgu ustası'], ['web', 'Web mimarı'], ['stil', 'Stil gurusu'], ['js', 'Script büyücüsü'], ['py', 'Pythonist'], ['cs', 'C# ustası'], ['robot', 'Robot terbiyecisi'],
-    ['seri', 'Seri canavarı'], ['lab', 'Lab dedektifi'], ['gece', 'Gece kodcusu'], ['hata', 'Hata avcısı'], ['kombo', 'Kombo kralı'], ['efsane', 'CodLab efsanesi']];
+    ['seri', 'Seri canavarı'], ['lab', 'Lab dedektifi'], ['gece', 'Gece kodcusu'], ['hata', 'Hata avcısı'], ['kombo', 'Kombo kralı'], ['efsane', 'CodLab efsanesi'],
+    ['merak', 'Meraklı kodcu'], ['hizli', 'Hızlı parmaklar'], ['kahve', 'Kahve ve kod'], ['mimar', 'Küçük mimar'], ['bug', 'Böcek avcısı']];
   const RW = {
     // robot parçaları
     'Yılbaşı gecesi': ['bg:xmas', 'hat:santa'], 'Yeni yıl': ['bg:newyear', 'hat:party'], 'Cadılar bayramı': ['bg:halloween', 'hat:wizard'], 'Kış ruhu': ['extra:scarf', 'bg:ice'],
@@ -546,7 +642,18 @@
   const RW_BY = {}; Object.entries(RW).forEach(([b, list]) => list.forEach(k => { RW_BY[k] = b; }));
   let _bc = null, _bt = 0; const badgesC = () => { const t = Date.now(); if (!_bc || t - _bt > 800) { _bc = badges(); _bt = t; } return _bc; };
   const badgeOn = (name) => { const b = badgesC().find(x => x[0] === name); return !!(b && b[2]); };
-  const rwOwned = (key) => !RW_BY[key] || badgeOn(RW_BY[key]);
+  // Çip dükkânında satılan kozmetikler (başarımla açılanlardan ayrı); alınınca S.unlock'a yazılır
+  const CHIP_COS = { 'skin:mint': 250, 'skin:coffee': 250, 'skin:berry': 300, 'skin:steel': 200, 'bg:waves': 150, 'bg:grid': 120, 'bg:stars': 180, 'bg:dusk': 150, 'bg:candyb': 160,
+    'frame:mint': 120, 'frame:violet': 160, 'frame:pixel': 140, 'frame:sun': 180, 'title:merak': 60, 'title:hizli': 90, 'title:kahve': 80, 'title:mimar': 120, 'title:bug': 100 };
+  const rwOwned = (key) => isTester() || ((!RW_BY[key] || badgeOn(RW_BY[key])) && (!CHIP_COS[key] || (S.unlock || []).includes(key)));
+  function cosBuy(key, done) {
+    const price = CHIP_COS[key]; if (!price || (S.unlock || []).includes(key)) return;
+    const [k, id] = key.split(':'); const L0 = { skin: SKINS, bg: PBG, frame: FRAMES, title: TITLES }[k] || []; const nm = I18((L0.find(x => x[0] === id) || [, id])[1]);
+    if (S.gems < price) return toast(`${nm}: ${price} ${I18('çip gerekir')}. ${I18('Görevleri tamamlayarak kazanabilirsin.')}`);
+    confirmSheet(nm, `${price} ${esc(I18('çip karşılığında açılsın mı? Ödüller sayfasından istediğin zaman seçebilirsin.'))}`, I18('Aç'), false, () => {
+      S.gems -= price; S.unlock = (S.unlock || []).concat(key); save(); renderTop(); sndWin(); toast(I18('Açıldı!')); done && done();
+    });
+  }
   const rwName = (key) => {
     const [k, v] = key.split(':');
     if (k === 'bg') return I18((PBG.find(x => x[0] === v) || [, v])[1]) + ' ' + I18('arka planı');
@@ -603,7 +710,7 @@
     if (r.dataset.theme !== 'light') ['bg', 'bg2', 'card', 'card2', 'line', 'line2', 'sig'].forEach(k => r.style.setProperty('--' + k, sk[k]));
     const mt = document.querySelector('meta[name=theme-color]'); if (mt && r.dataset.theme !== 'light') mt.content = sk.bg;
   }
-  const avOwned = (k, v) => (!avPrice(k, v) || (S.unlock || []).includes(k + ':' + v)) && rwOwned(k + ':' + v);
+  const avOwned = (k, v) => isTester() || ((!avPrice(k, v) || (S.unlock || []).includes(k + ':' + v)) && rwOwned(k + ':' + v));
   function avBuy(k, v, done) {
     const it = AV_SHOP.find(x => x[0] === k && x[1] === v); if (!it) return;
     if (S.gems < it[3]) return toast(`${I18(it[2])}: ${it[3]} ${I18('çip gerekir')}. ${I18('Görevleri tamamlayarak kazanabilirsin.')}`);
@@ -703,6 +810,11 @@
   }
   const CREDITS = 'Geylani “Maestro” Karagenç · Yusuf Muammer “Quax” Yıldız';
   const isGuest = () => !!(P && P.guest);
+  /* Test hesabı: bu e-postayla giriş yapan hesapta her şey açık (dersler, lablar, projeler, ödüller, sınırsız enerji ve çip).
+     Yalnızca uygulamayı denemek içindir; sunucudaki lig ve sertifika kuralları değişmez. */
+  const TESTERS = ['iletisim@quatrostudios.com'];
+  const isTester = () => !!(P && !P.guest && P.cloud && TESTERS.includes(String(P.cloud.email || '').trim().toLowerCase()));
+  function testerBoost() { if (!isTester()) return; S.hearts = 5; S.heartTs = Date.now(); if (S.gems < 50000) S.gems = 99999; S.freezes = Math.max(S.freezes || 0, 2); }
   const cloudOk = () => !!(window.CLOUD && CLOUD.available());
   function googleBtn(cls) { return `<button class="btn block google ${cls || ''}" type="button"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.7z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.7-5H1.3v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.3 14.3a7.2 7.2 0 0 1 0-4.6V6.6H1.3a12 12 0 0 0 0 10.8z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.3 6.6l4 3.1c.9-2.9 3.6-4.9 6.7-4.9z"/></svg> ${esc(I18('Google ile devam et'))}</button>`; }
   async function startGoogle() {
@@ -1113,7 +1225,7 @@
       ${remindNow ? `<div class="remind">${UI.mascot('sad', 46)}<span>Bugün henüz ders yapmadın. Serini korumak için bir ders yeter!</span></div>` : ''}
       <div class="h2-main" style="--tc:${tr.color}">
         <div class="h2-q q3d"></div>
-        <button class="h2-track" type="button" aria-label="${esc(I18('Dil değiştir'))}"><span class="li">${IC[tr.icon]}</span><b class="notr">${esc(tr.name)}</b>${IC.chev}</button>
+        <span class="h2-track static"><span class="li">${IC[tr.icon]}</span><b class="notr">${esc(tr.name)}</b></span>
         <div class="h2-l">${nx ? `<small>${esc(LT(nx.u.title))}</small><b>${esc(LT(nx.l.title))}</b>` : `<small>${esc(I18('Tebrikler'))}</small><b>${esc(I18('Bu dilin bütün dersleri bitti'))}</b>`}</div>
         <div class="h2-prog"><i style="width:${list.length ? done / list.length * 100 : 0}%"></i></div><small class="h2-pn">${done}/${list.length} ders</small>
         <button class="btn block h2-go" type="button">${IC.play} ${nx ? (done ? 'Devam et' : 'Başla') : 'Tekrar et'}</button>
@@ -1122,7 +1234,7 @@
       <div class="h2-row"><button class="mini qs" type="button" style="--c:var(--coral)">${IC.chest}${ready ? `<i class="h2-badge">${ready}</i>` : ''}<span><b>Görevler</b><small>${ready ? ready + ' ödül hazır' : 'Günlük · haftalık'}</small></span></button><button class="mini lg" type="button" style="--c:var(--gold)">${IC.trophy}<span><b>Lig</b><small>${window.CLOUD && CLOUD.user ? 'Sıralaman' : 'Katıl'}</small></span></button><button class="mini rv" type="button" style="--c:var(--sig)">${IC.target}<span><b>Tekrar</b><small>${due ? due + ' soru' : 'Bekleyen yok'}</small></span></button></div>
     </div>`);
     quatro($('.q3d', w), { size: 120, mood: 'happy' });
-    $('.h2-track', w).addEventListener('click', () => { sndTap(); trackSwitchSheet(); });
+    // Kurs yalnızca üst çubuktan değiştirilir (Maestro isteği: tek yer)
     $('.h2-go', w).addEventListener('click', () => { sndTap(); if (nx) lessonIntro(nx.u, nx.l, false); else go('learn'); });
     $('.qs', w).addEventListener('click', () => { sndTap(); questsPage(); });
     $('.lg', w).addEventListener('click', () => go('league'));
@@ -1220,10 +1332,9 @@
   function viewLearn(v) {
     const tr = curTrack(); const list = trackLessons(tr.id);
     const firstOpen = list.findIndex(x => !S.done[x.l.id]);
-    const w = h(`<div class="wrap"><div class="learn-head" style="--tc:${tr.color}"><span class="ti">${IC[tr.icon]}</span><div><b>${esc(LT(tr.title))}</b><small>${list.filter(x => S.done[x.l.id]).length}/${list.length} ders · ${S.trackXp[tr.id] || 0} XP</small></div><button class="btn small ghost switch" type="button">${IC.shuffle} Kurs</button></div>
+    const w = h(`<div class="wrap"><div class="learn-head" style="--tc:${tr.color}"><span class="ti">${IC[tr.icon]}</span><div><b>${esc(LT(tr.title))}</b><small>${list.filter(x => S.done[x.l.id]).length}/${list.length} ders · ${S.trackXp[tr.id] || 0} XP</small></div></div>
       <div class="story-card">${UI.mascot('wink', 46)}<span>${esc(LT(tr.story))}</span></div>
       <div class="practice-row"></div></div>`);
-    $('.switch', w).addEventListener('click', trackSheet);
     const pr = $('.practice-row', w);
     const mk = (ic, t, d, fn, dis) => { const b = h(`<button class="pr-card" type="button" ${dis ? 'disabled' : ''}><span>${ic}</span><b>${t}</b><small>${d}</small></button>`); b.addEventListener('click', fn); pr.appendChild(b); };
     const doneHere = list.some(x => S.done[x.l.id] && !S.done[x.l.id].skipped);
@@ -1231,19 +1342,19 @@
     mk(IC.shuffle, 'Karışık tekrar', 'Bitirdiğin derslerden', () => startReview('mix'), !doneHere);
     if (window.GLOSSARY && GLOSSARY[tr.id]) mk(IC.gloss, 'Sözlük', `${GLOSSARY[tr.id].length} ${I18('temel terim')}`, () => glossarySheet(tr.id), false);
     if (tr.id === 'sql') { mk(IC.db, 'Veritabanları', `${SQ.WORLDS.length} dünya: okul, hastane, banka…`, () => go('term'), false); }
-    else if (tr.lang === 'robot') { mk(IC.flag, 'Lablar', `${tlabsOf(tr.id).length} ${I18('lab')} · 5 ${I18('seviye')}`, () => go('labs'), false); mk(IC.robot, 'Robot atölyesi', 'Serbest harita', () => go('term'), false); }
-    else { mk(IC.flag, 'Lablar', tlabsOf(tr.id).length ? `${tlabsOf(tr.id).length} ${I18('lab')} · 5 ${I18('seviye')}` : `${tr.units.length} mini proje`, () => go('labs'), false); mk(IC.term, 'Konsol', CON(tr.lang) ? 'Serbest ' + tr.name : 'Canlı önizleme', () => go('term'), false); }
+    // SQL dışındaki kurslarda Lablar ve Konsol/Robot atölyesi zaten alt menüde; burada yalnızca üç tekrar kutusu yan yana
+    pr.classList.toggle('three', tr.id !== 'sql');
     let idx = 0;
     tr.units.forEach((u, ui) => {
       const doneN = u.lessons.filter(l => S.done[l.id]).length; const uc = u.color || tr.color;
-      const unitLocked = firstOpen !== -1 && list.findIndex(x => x.u === u) > firstOpen;
+      const unitLocked = !isTester() && firstOpen !== -1 && list.findIndex(x => x.u === u) > firstOpen;
       const sec = h(`<section class="unit" style="--uc:${uc}"><div class="unit-head ${unitLocked ? 'locked' : ''}"><div><div class="no">${esc(I18('Seviye'))} ${ui + 1} · ${esc(I18(LVN[u.level !== undefined ? u.level : ui] || ''))} · ${doneN}/${u.lessons.length}</div><h2>${esc(LT(u.title))}</h2><p>${esc(LT(u.desc))}</p></div><button class="guide" type="button" aria-label="Rehber">${IC.book}<span>Rehber</span></button><div class="meter">${u.lessons.map(l => `<i class="${S.done[l.id] ? 'on' : ''}"></i>`).join('')}</div></div><div class="path"></div></section>`);
       $('.guide', sec).addEventListener('click', () => guidebook(u, ui));
       const rows = u.lessons.map(l => ({ l })); if (u.project) rows.push({ l: u.project, proj: true });
       rows.forEach(({ l, proj }, k) => {
         const i = proj ? -1 : idx++;
         const allDone = doneN === u.lessons.length;
-        let state = proj ? (S.projDone[l.id] ? 'done' : allDone ? 'open' : 'locked') : S.done[l.id] ? 'done' : (i === firstOpen ? 'cur' : (firstOpen !== -1 && i > firstOpen ? 'locked' : 'done'));
+        let state = proj ? (S.projDone[l.id] ? 'done' : allDone || isTester() ? 'open' : 'locked') : S.done[l.id] ? 'done' : (i === firstOpen ? 'cur' : (firstOpen !== -1 && i > firstOpen ? (isTester() ? 'open' : 'locked') : 'done'));
         const steps = l.ex.length + (!proj && tr.id === 'sql' ? 2 : 0);
         const row = h(`<div class="ln ${state} ${proj ? 'proj' : ''} ${k === 0 ? 'first' : ''} ${k === rows.length - 1 ? 'last' : ''}"><div class="rail"><span class="pin">${state === 'done' ? IC.check : state === 'locked' ? '' : proj ? IC.rocket : ''}</span></div>
           <button class="lcard" type="button"><span class="lt"><small>${proj ? I18('Proje') : I18('Ders') + ' ' + (k + 1)} · ${steps} ${I18('adım')}</small><b>${esc(LT(l.title))}</b></span>${state === 'cur' ? `<span class="go-pill">${IC.play}${I18('Başla')}</span>` : state === 'done' ? `<span class="st">${S.done[l.id] && S.done[l.id].acc !== undefined ? pct(S.done[l.id].acc) : '✓'}</span>` : state === 'locked' ? IC.lock : proj ? `<span class="go-pill" style="background:var(--gold)">${IC.rocket}</span>` : IC.next}</button></div>`);
@@ -1274,7 +1385,7 @@
     const key = u.lessons.flatMap(l => l.ex.filter(e => e.t === 'write' || e.t === 'code').slice(0, 1).map(e => ({ l, e })));
     const box = h(`<div><div class="gb-hero" style="--uc:${u.color || tr.color}"><small>Seviye ${ui + 1} rehberi</small><h2>${esc(LT(u.title))}</h2><p>${esc(LT(u.desc))}</p></div>
       ${cards.map(({ e }) => `<div class="gb-card"><h4>${esc(LT(e.title))}</h4><div>${LT(e.body)}</div>${e.code ? `<pre class="codeblock">${hx(e.code)}</pre>` : ''}</div>`).join('')}
-      <h4 style="margin:18px 0 8px">Örnek çözümler</h4>${key.map(({ l, e }) => `<div class="gb-card"><small class="mute">${esc(LT(l.title))}</small><p style="margin:4px 0 0">${LT(e.q)}</p><pre class="codeblock">${hx(NOTE.annotate(e.sol, lang))}</pre></div>`).join('')}</div>`);
+      <h4 style="margin:18px 0 8px">Örnek çözümler</h4>${key.map(({ l, e }) => `<div class="gb-card"><small class="mute">${esc(LT(l.title))}</small><p style="margin:4px 0 0">${RICH(LT(e.q))}</p><pre class="codeblock">${hx(NOTE.annotate(e.sol, lang))}</pre></div>`).join('')}</div>`);
     page('Rehber', box);
   }
 
@@ -1316,10 +1427,11 @@
     refill();
     const tr = curTrack();
     const practice = !!S.done[l.id] || !!review;
+    testerBoost();
     if (!practice && S.hearts <= 0) { noHearts(); return; }
     let ex = l.ex.slice();
     const L = { u, l, review, tr, lang: tr.lang, ex, queue: ex.map((e, i) => ({ e, i })), solved: 0, total: ex.length, mistakes: 0, practice, t0: Date.now(), cur: null, combo: 0, maxCombo: 0, hints: 0 };
-    const ov = h(`<div class="lesson" style="--c:${u.color || tr.color}"><div class="l-top"><button class="x" aria-label="Dersi kapat">${IC.x}</button><div class="steps">${ex.map(() => '<i></i>').join('')}</div><span class="combo" hidden></span><span class="en-slot">${energyHTML(S.hearts, practice)}</span></div><div class="l-body"></div><div class="l-foot"><div class="in"><button class="btn block" disabled>Kontrol et</button></div></div></div>`);
+    const ov = h(`<div class="lesson" style="--c:${u.color || tr.color}"><div class="l-top"><button class="x" aria-label="Dersi kapat">${IC.x}</button><div class="steps">${ex.map(() => '<i></i>').join('')}</div><span class="combo" hidden></span><span class="en-slot">${energyHTML(S.hearts, practice || isTester())}</span></div><div class="l-body"></div><div class="l-foot"><div class="in"><button class="btn block" disabled>Kontrol et</button></div></div></div>`);
     document.body.appendChild(ov);
     L.ov = ov; L.body = $('.l-body', ov); L.btn = $('.l-foot .btn', ov);
     pushLayer(() => { ov.remove(); $$('.fb').forEach(x => x.remove()); go(tab); });
@@ -1340,13 +1452,13 @@
   }
   function noHearts() {
     const m = Math.max(1, Math.ceil((HEART_MS - (Date.now() - S.heartTs)) / 60e3));
-    const box = h(`<div style="text-align:center">${UI.mascot('sad', 100)}<h2>Enerjin bitti</h2><p class="sub">Yeni enerji hücresi ${m} dakika içinde dolar. Bitirdiğin bir dersi ya da “Hatalarım”ı tekrar ederek de enerji kazanırsın (pratik enerji harcamaz).</p><div style="display:grid;gap:10px"><button class="btn shop-b" type="button">${IC.chip} 40 çiple doldur</button><button class="btn ghost ok" type="button">Tamam</button></div></div>`);
+    const box = h(`<div style="text-align:center">${UI.mascot('sad', 100)}<h2>Enerjin bitti</h2><p class="sub">Yeni enerji hücresi ${m} dakika içinde dolar. Bitirdiğin bir dersi ya da “Hatalarım”ı tekrar ederek de enerji kazanırsın (pratik enerji harcamaz).</p><div style="display:grid;gap:10px"><button class="btn shop-b" type="button">${IC.energy} ${esc(I18('Market’te doldur'))}</button><button class="btn ghost ok" type="button">Tamam</button></div></div>`);
     const s = sheet(box); $('.ok', box).addEventListener('click', s.close);
-    $('.shop-b', box).addEventListener('click', () => { if (S.gems < 40) return toast('Yeterli çipin yok.'); S.gems -= 40; S.hearts = 5; S.heartTs = Date.now(); save(); renderTop(); s.close(); toast('Enerji doldu!'); });
+    $('.shop-b', box).addEventListener('click', () => { s.close(); setTimeout(() => shop(0), 60); });
   }
   function setProgress(L) {
     const st = $$('.steps i', L.ov); st.forEach((x, k) => { x.classList.toggle('on', k < L.solved); x.classList.toggle('now', k === L.solved && L.solved < L.total); });
-    $('.en-slot', L.ov).innerHTML = energyHTML(S.hearts, L.practice);
+    $('.en-slot', L.ov).innerHTML = energyHTML(S.hearts, L.practice || isTester());
     const c = $('.combo', L.ov); if (L.combo >= 3) { c.hidden = false; c.textContent = `${L.combo}× seri`; c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); } else c.hidden = true;
   }
   const counts0 = (L, e) => e.t !== 'info' && !e.extra && !L.l.project && L.review !== 'quiz';
@@ -1381,8 +1493,9 @@
         tb.addEventListener('click', () => { const db = e.world ? SQ.openWorld(e.world) : SQ.newDB(); out.innerHTML = resultHTML(SQ.run(db, e.code.split(/\n\n/)[0]), 8); db.close(); });
         B.append(tb, out);
       } else if (e.code && (lang === 'html' || lang === 'css')) {
-        const pv = h(`<div class="preview-wrap"><div class="preview-bar"><i></i><i></i><i></i><span>${I18('Önizleme')}</span></div><iframe class="preview" title="Önizleme"></iframe></div>`);
-        B.appendChild(pv); const isHtml = /^\s*</.test(e.code); CODE.preview($('iframe', pv), isHtml ? 'html' : 'css', isHtml ? e.code : e.code, isHtml ? '' : '<h1>QuaTro Kafe</h1><p class="fiyat">Latte 75 TL</p><div class="kart"><h2>Latte</h2><p>Taze</p><a class="btn" href="#">Sipariş</a></div>');
+        const isHtml = /^\s*</.test(e.code); const pb = h(`<button class="btn small ghost" type="button" style="margin-top:12px">${IC.eye} ${esc(I18('Örneği önizle'))}</button>`);
+        pb.addEventListener('click', () => browserWin(isHtml ? 'html' : 'css', () => e.code, isHtml ? '' : '<title>QuaTro Kafe</title><h1>QuaTro Kafe</h1><p class="fiyat">Latte 75 TL</p><div class="kart"><h2>Latte</h2><p>Taze</p><a class="btn" href="#">Sipariş</a></div>'));
+        B.appendChild(pb);
       } else if (e.code && CON(lang)) {
         const tb = h(`<button class="btn small ghost" type="button" style="margin-top:12px">${IC.play} Örneği çalıştır</button>`); const out = h('<div></div>');
         tb.addEventListener('click', async () => { out.innerHTML = '<div class="running">…</div>'; const r = await CODE.run(lang, e.code, []); out.innerHTML = consoleHTML(r); });
@@ -1400,15 +1513,15 @@
         for (const c of shuffle(cand)) { if (c >= 0 && set.size < 4) set.add(c); }
         opts = shuffle([...set]).map(String); L.correct = opts.indexOf(String(n));
       } else L.correct = e.a;
-      B.appendChild(h(`<div class="qtext">${LT(e.q)}</div>`));
+      B.appendChild(h(`<div class="qtext">${RICH(LT(e.q))}</div>`));
       if (lang === 'robot' && e.world && window.ROBOT) ROBOT.view(B, e.world, robotOpts());
       if (e.code) B.appendChild(h(`<pre class="codeblock" style="margin:0 0 16px">${hlx(e.code, lang)}</pre>`));
       const o = h('<div class="opts"></div>');
-      const optHTML = (t) => { const v = LT(t); return lang !== 'sql' && typeof t === 'string' && /[<>]|^[\w.#:-]+\(?/.test(t) && !/<code|<b>/.test(t) ? `<code class="qopt">${esc(v)}</code>` : v; };
+      const optHTML = (t) => { const v = String(LT(t)); if (richForeign(v)) return `<code class="qopt">${esc(v)}</code>`; return lang !== 'sql' && /[<>]|^[\w.#:-]+\(?/.test(v) && !/<code|<b>/.test(v) ? `<code class="qopt">${esc(v)}</code>` : RICH(v); };
       opts.forEach((t, i) => { const b = h(`<button class="opt" type="button"><span class="key">${i + 1}</span><span>${optHTML(t)}</span></button>`); b.addEventListener('click', () => { $$('.opt', o).forEach(x => x.classList.remove('sel')); b.classList.add('sel'); L.answer = i; L.btn.disabled = false; sndTap(); }); o.appendChild(b); });
       L.opts = opts.map(optHTML); B.appendChild(o);
     } else if (e.t === 'fill') {
-      B.appendChild(h(`<div class="qtext">${LT(e.q)}</div>`));
+      B.appendChild(h(`<div class="qtext">${RICH(LT(e.q))}</div>`));
       const pre = h(`<pre class="codeblock" style="margin:0 0 18px"></pre>`);
       const draw = (v) => { pre.innerHTML = e.code.split('___').map(c => hlx(c, lang)).join(`<span class="blank">${v ? esc(v) : '&nbsp;'}</span>`); };
       draw(''); B.appendChild(pre);
@@ -1416,14 +1529,14 @@
       e.opts.forEach((t, i) => { const b = h(`<button class="tile" type="button">${esc(t)}</button>`); b.addEventListener('click', () => { $$('.tile', tl).forEach(x => x.classList.remove('sel')); b.classList.add('sel'); L.answer = i; draw(t); L.btn.disabled = false; sndTap(); }); tl.appendChild(b); });
       B.appendChild(tl);
     } else if (e.t === 'build') {
-      B.appendChild(h(`<div class="qtext">${LT(e.q)}</div>`));
+      B.appendChild(h(`<div class="qtext">${RICH(LT(e.q))}</div>`));
       const line = h('<div class="answer-line" aria-label="Cevap"></div>'), bank = h('<div class="tiles" style="justify-content:center"></div>');
       const picked = []; const toks = shuffle(e.tokens.concat(e.extra || []).map((t, i) => ({ t, i })));
       const redraw = () => { line.innerHTML = ''; picked.forEach((p, k) => { const b = h(`<button class="tile" type="button">${esc(p.t)}</button>`); b.addEventListener('click', () => { picked.splice(k, 1); p.btn.classList.remove('used'); redraw(); }); line.appendChild(b); }); L.answer = picked.map(p => p.t); L.btn.disabled = !picked.length; };
       toks.forEach(p => { const b = h(`<button class="tile" type="button">${esc(p.t)}</button>`); p.btn = b; b.addEventListener('click', () => { if (b.classList.contains('used')) return; b.classList.add('used'); picked.push(p); redraw(); sndTap(); }); bank.appendChild(b); });
       B.append(line, bank);
     } else if (e.t === 'order') {
-      B.appendChild(h(`<div class="qtext">${LT(e.q)}</div>`));
+      B.appendChild(h(`<div class="qtext">${RICH(LT(e.q))}</div>`));
       if (lang === 'robot' && e.world && window.ROBOT) ROBOT.view(B, e.world, robotOpts());
       const list = h(`<div class="order-list" data-empty="${esc(I18('Satırlara sırayla dokun.'))}"></div>`), bank = h('<div class="order-bank"></div>');
       let lines = shuffle(e.lines.map((t, k) => ({ t, k }))); let g = 0; while (lines.every((x, k) => x.k === k) && g++ < 5) lines = shuffle(lines);
@@ -1436,7 +1549,7 @@
     } else if (e.t === 'robot') {
       robotExercise(L, e);
     } else if (e.t === 'write' || e.t === 'dml') {
-      B.appendChild(h(`<div class="qtext">${LT(e.q)}</div>`));
+      B.appendChild(h(`<div class="qtext">${RICH(LT(e.q))}</div>`));
       const host = h('<div></div>'); B.appendChild(host);
       const out = h('<div></div>');
       const wdl = SQ.worldById(e.world || 'hr');
@@ -1518,20 +1631,14 @@
   }
   function codeExercise(L, e, lang) {
     const B = L.body;
-    B.appendChild(h(`<div class="qtext">${LT(e.q)}</div>`));
+    B.appendChild(h(`<div class="qtext">${RICH(LT(e.q))}</div>`));
     if (lang === 'css' && e.html) B.appendChild(h(`<details class="html-ref"><summary>${esc(I18('HTML işaretlemesini göster'))}</summary><pre class="codeblock" style="margin-top:0">${UI.hlLang(e.html.replace(/></g, '>\n<'), 'html')}</pre></details>`));
     const host = h('<div></div>'); B.appendChild(host);
     const out = h('<div></div>'); const hintBox = h('<div></div>');
-    let pv = null, timer = null;
-    const refresh = () => { if (!pv) return; clearTimeout(timer); timer = setTimeout(() => CODE.preview($('iframe', pv), lang, ed.get(), e.html), 250); };
-    const ed = editor(host, e.starter || '', { lang, min: 120, onChange: (v) => { L.btn.disabled = !v.trim(); refresh(); }, onRun: () => run() });
-    const tools = h(`<div class="ed-tools">${CON(lang) ? `<button class="btn small sig run" type="button">${IC.play} Çalıştır</button>` : ''}<button class="btn small ghost hb" type="button">${IC.bulb} İpucu</button><button class="btn small ghost sb" type="button">${IC.eye} Çözümü gör</button>${e.starter ? `<button class="btn small ghost rs" type="button">${IC.reset} Baştan</button>` : ''}</div>`);
+    const refresh = () => browserWin(lang, () => ed.get(), e.html);
+    const ed = editor(host, e.starter || '', { lang, min: 120, onChange: (v) => { L.btn.disabled = !v.trim(); }, onRun: () => run() });
+    const tools = h(`<div class="ed-tools">${CON(lang) ? `<button class="btn small sig run" type="button">${IC.play} Çalıştır</button>` : `<button class="btn small sig run" type="button">${IC.eye} ${esc(I18('Önizle'))}</button>`}<button class="btn small ghost hb" type="button">${IC.bulb} İpucu</button><button class="btn small ghost sb" type="button">${IC.eye} Çözümü gör</button>${e.starter ? `<button class="btn small ghost rs" type="button">${IC.reset} Baştan</button>` : ''}</div>`);
     B.append(tools);
-    if (CON(lang)) {
-    } else {
-      pv = h(`<div class="preview-wrap"><div class="preview-bar"><i></i><i></i><i></i><span>${esc(I18('Canlı önizleme'))}</span></div><iframe class="preview" title="Önizleme"></iframe></div>`);
-      B.appendChild(pv); CODE.preview($('iframe', pv), lang, ed.get(), e.html);
-    }
     B.append(hintBox, out);
     let busy = false;
     const run = async () => {
@@ -1558,7 +1665,7 @@
   const robotOpts = () => ({ onNote: (f, d) => tone([[f, d]]), onCrash: () => buzz([30, 40, 30]) });
   function robotExercise(L, e) {
     const B = L.body; const ws = ROBOT.worldsOf(e); let cur = 0;
-    B.appendChild(h(`<div class="qtext">${LT(e.q)}</div>`));
+    B.appendChild(h(`<div class="qtext">${RICH(LT(e.q))}</div>`));
     const tabs = ws.length > 1 ? h(`<div class="rb-tabs segm" role="tablist">${ws.map((w, i) => `<button type="button" role="tab" data-i="${i}" class="${i ? '' : 'on'}" aria-selected="${!i}">${esc(I18('Harita'))} ${i + 1}</button>`).join('')}</div>`) : null;
     if (tabs) B.appendChild(tabs);
     const stage = h('<div class="rb-stage"></div>'); B.appendChild(stage);
@@ -1605,7 +1712,7 @@
     if (e.t === 'info') { L.solved++; return nextEx(L); }
     let ok = false, msg = '', sol = '', extraHTML = '';
     const ref = L.l.refs ? L.l.refs[L.cur.i] : { l: L.l.id, i: L.cur.i };
-    const W1 = window.WHY && WHY[ref.l + ':' + ref.i]; const why = e.why ? LT(e.why) : W1 ? esc(LT(W1)) : '';
+    const W1 = window.WHY && WHY[ref.l + ':' + ref.i]; const why = e.why ? RICH(LT(e.why)) : W1 ? esc(LT(W1)) : '';
     if (e.t === 'mc' || e.t === 'count') { ok = L.answer === L.correct; msg = ok ? why : `Doğru cevap: <b>${(L.opts || e.opts)[L.correct]}</b>. ${why}`; }
     else if (e.t === 'fill') { ok = L.answer === e.a; msg = ok ? why : `Doğru cevap: <code>${esc(e.opts[e.a])}</code>. ${why}`; }
     else if (e.t === 'order') { ok = L.answer.join('\n') === e.lines.join('\n'); if (!ok) { sol = e.lines.join('\n'); msg = I18('Doğru sıralama:') + (why ? ' ' + why : ''); } else msg = why; }
@@ -1654,7 +1761,7 @@
       L.wrong = L.wrong || new Set(); L.wrong.add(L.cur.i);
       if (counts && L.review !== 'quiz' && !S.mistakes.some(m => m.l === ref.l && m.i === ref.i)) S.mistakes.push(ref);
       if (S.mistakes.length > 40) S.mistakes.shift();
-      if (!L.practice && penal) { S.hearts = Math.max(0, S.hearts - 1); if (S.hearts === 4) S.heartTs = Date.now(); renderTop(); }
+      if (!L.practice && penal && !isTester()) { S.hearts = Math.max(0, S.hearts - 1); if (S.hearts === 4) S.heartTs = Date.now(); renderTop(); }
       L.queue.push({ e, i: L.cur.i, retry: true });
     }
     save(); setProgress(L);
@@ -1670,7 +1777,7 @@
   }
   function endBtn(L, txt) { const nb = L.btn.cloneNode(true); L.btn.replaceWith(nb); L.btn = nb; nb.disabled = false; nb.textContent = txt; nb.addEventListener('click', closeTop); nb.focus({ preventScroll: true }); }
   function failLesson(L) {
-    L.body.innerHTML = `<div class="done-screen">${UI.mascot('sad', 120)}<div class="big" style="color:var(--bad)">Enerjin bitti</div><p class="sub">Enerji hücreleri 20 dakikada bir dolar. Mağazadan çiple doldurabilir ya da bitirdiğin dersleri tekrar ederek enerji kazanabilirsin. Yanlış yaptığın sorular “Hatalarım”a eklendi.</p></div>`;
+    L.body.innerHTML = `<div class="done-screen">${UI.mascot('sad', 120)}<div class="big" style="color:var(--bad)">Enerjin bitti</div><p class="sub">Enerji hücreleri 20 dakikada bir dolar. Market’ten doldurabilir ya da bitirdiğin dersleri tekrar ederek enerji kazanabilirsin. Yanlış yaptığın sorular “Hatalarım”a eklendi.</p></div>`;
     endBtn(L, 'Yola dön');
   }
   function finish(L) {
@@ -1708,6 +1815,20 @@
      12. LABLAR (tüm dünyalar)
      ========================================================= */
   const LT = (x) => (x && typeof x === 'object' && !Array.isArray(x)) ? (x[SQ.lang] || x.tr) : x;
+  /* İçerik metni güvenli biçimde gösterilir: yalnızca biçim etiketleri (code, b, i, em, strong, br…) HTML olarak kalır,
+     metin içinde geçen <title>, <p>… gibi etiketler yazı olarak görünür (eskiden tarayıcı bunları yutuyordu). */
+  const RICH_OK = /^(code|b|i|em|strong|br|u|small|kbd|sub|sup|mark)$/i;
+  const richForeign = (s) => { let inCode = false, bad = false; String(s).replace(/<\/?([a-zA-Z][\w-]*|!)[^<>]*>/g, (m, t) => { const close = m[1] === '/'; if (/^code$/i.test(t)) inCode = !close; else if (inCode || !RICH_OK.test(t)) bad = true; return m; }); return bad; };
+  const RICH = (s) => {
+    if (s == null) return ''; s = String(s); let inCode = false;
+    return s.replace(/<\/?([a-zA-Z][\w-]*|!)[^<>]*>|<(?![a-zA-Z\/!])/g, (m, t) => {
+      if (!t) return '&lt;';
+      const close = m[1] === '/';
+      if (/^code$/i.test(t)) { if (close === inCode) { inCode = !close; return close ? '</code>' : '<code>'; } return esc(m); }
+      if (!inCode && RICH_OK.test(t) && !/[\s=]/.test(m.replace(/^<\/?[a-zA-Z]+/, '').replace(/>$/, ''))) return m;
+      return esc(m);
+    });
+  };
   const allLabs = () => SQ.LABS.map(l => Object.assign({ world: 'hr' }, l)).concat(SQ.WORLD_LABS);
   const LVORD = { Kolay: 0, Orta: 1, Zor: 2, Uzman: 3 };
   const levelT = (lv) => ({ Kolay: 'Kolay', Orta: 'Orta', Zor: 'Zor', Uzman: 'Uzman' })[lv] || lv;
@@ -1729,7 +1850,7 @@
   const tlabDone = (lab) => !!(S.tlabs && S.tlabs[lab.id]);
   const tlabPoints = () => Object.keys(CODE.TLABS || {}).reduce((s, id) => s + tlabsOf(id).filter(tlabDone).reduce((a, l) => a + TLAB_PTS[l.level], 0), 0);
   function tlabOpen(tr, lv) {
-    if (lv === 0) return true;
+    if (lv === 0 || isTester()) return true;
     const prev = tlabsOf(tr.id).filter(l => l.level === lv - 1).filter(tlabDone).length;
     const u = tr.units[lv - 1]; const unitDone = u && u.lessons.every(l => S.done[l.id]);
     return prev >= 3 || unitDone;
@@ -1745,7 +1866,7 @@
       w.appendChild(h(`<div class="tlab-head" style="--c:${(tr.units[lv] && tr.units[lv].color) || tr.color}"><b>${esc(I18('Seviye'))} ${lv + 1} · ${esc(I18(name))}</b><small>${n}/${list.length}${open ? '' : ' · ' + esc(I18('kilitli'))}</small></div>`));
       list.forEach(lab => {
         const d = tlabDone(lab);
-        const b = h(`<button class="lab-card${open ? '' : ' locked'}" style="--c:${lab.color || tr.color}" type="button"><div class="lab-ico">${open ? (IC[lab.icon] || IC.flag) : IC.lock}</div><div style="flex:1"><div class="lv">${esc(I18(name))} · ${TLAB_PTS[lv]} ${esc(I18('puan'))} · ${lab.ex.filter(e => e.t !== 'info').length} ${esc(I18('görev'))}${d ? ' · ' + esc(I18('TAMAMLANDI')) : ''}</div><h3>${esc(LT(lab.title))}</h3><p class="sub" style="margin:2px 0 0;font-size:13px">${esc(LT(lab.story))}</p></div></button>`);
+        const b = h(`<button class="lab-card${open ? '' : ' locked'}" style="--c:${lab.color || tr.color}" type="button"><div class="lab-ico">${open ? (IC[lab.icon] || IC.flag) : IC.lock}</div><div style="flex:1"><div class="lv">${esc(I18(name))} · ${TLAB_PTS[lv]} ${esc(I18('puan'))} · ${lab.ex.filter(e => e.t !== 'info').length} ${esc(I18('görev'))}${d ? ' · ' + esc(I18('TAMAMLANDI')) : ''}</div><h3>${esc(LT(lab.title))}</h3><p class="sub" style="margin:2px 0 0;font-size:13px">${esc(LT(lab.story))}</p></div></button>`); if (d) b.classList.add('done');
         b.addEventListener('click', () => { if (!open) return toast(I18('Bu seviyeyi açmak için önceki seviyeden 3 lab bitir ya da o seviyenin derslerini tamamla.')); startTrackLab(tr, lab); });
         w.appendChild(b);
       });
@@ -1754,8 +1875,8 @@
     if (ps.length) {
       w.appendChild(h(`<div class="tlab-head" style="--c:${tr.color}"><b>${esc(I18('Projeler'))}</b><small>${ps.filter(x => S.projDone[x.p.id]).length}/${ps.length}</small></div>`));
       ps.forEach(({ u, ui, p }) => {
-        const open = u.lessons.every(l => S.done[l.id]); const d = S.projDone[p.id];
-        const b = h(`<button class="lab-card" style="--c:${u.color || tr.color}" type="button"><div class="lab-ico">${open ? IC.rocket : IC.lock}</div><div style="flex:1"><div class="lv">${esc(I18('Seviye'))} ${ui + 1} · ${p.ex.length} ${esc(I18('adım'))}${d ? ' · ' + esc(I18('TAMAMLANDI')) : open ? '' : ' · ' + esc(I18('KİLİTLİ'))}</div><h3>${esc(LT(p.title))}</h3></div></button>`);
+        const open = isTester() || u.lessons.every(l => S.done[l.id]); const d = S.projDone[p.id];
+        const b = h(`<button class="lab-card" style="--c:${u.color || tr.color}" type="button"><div class="lab-ico">${open ? IC.rocket : IC.lock}</div><div style="flex:1"><div class="lv">${esc(I18('Seviye'))} ${ui + 1} · ${p.ex.length} ${esc(I18('adım'))}${d ? ' · ' + esc(I18('TAMAMLANDI')) : open ? '' : ' · ' + esc(I18('KİLİTLİ'))}</div><h3>${esc(LT(p.title))}</h3></div></button>`); if (d) b.classList.add('done');
         b.addEventListener('click', () => { if (!open) return toast('Projeyi açmak için seviyenin derslerini bitir.'); startProject(u, p); });
         w.appendChild(b);
       });
@@ -1773,8 +1894,8 @@
     const w = h(`<div class="wrap"><div class="kicker">${esc(tr.name)}</div><div class="h1">Projeler</div><p class="sub">Her seviyenin sonunda gerçek bir mini proje var. Seviyenin derslerini bitir, projeyi aç, adım adım kur.</p>
       <div class="lab-sum card"><div><b>${doneN}/${ps.length}</b><span>tamamlanan proje</span></div><div><b>${trackDone(tr.id)}</b><span>bitirilen ders</span></div><div><b>${S.trackXp[tr.id] || 0}</b><span>kurs XP</span></div></div></div>`);
     ps.forEach(({ u, ui, p }) => {
-      const open = u.lessons.every(l => S.done[l.id]); const d = S.projDone[p.id];
-      const b = h(`<button class="lab-card" style="--c:${u.color || tr.color}" type="button"><div class="lab-ico">${open ? IC.rocket : IC.lock}</div><div style="flex:1"><div class="lv">Seviye ${ui + 1} · ${p.ex.length} adım${d ? ' · TAMAMLANDI' : open ? '' : ' · KİLİTLİ'}</div><h3>${esc(LT(p.title))}</h3><p class="sub" style="margin:4px 0 0;font-size:13px">${esc(LT(p.story))}</p></div></button>`);
+      const open = isTester() || u.lessons.every(l => S.done[l.id]); const d = S.projDone[p.id];
+      const b = h(`<button class="lab-card" style="--c:${u.color || tr.color}" type="button"><div class="lab-ico">${open ? IC.rocket : IC.lock}</div><div style="flex:1"><div class="lv">Seviye ${ui + 1} · ${p.ex.length} adım${d ? ' · TAMAMLANDI' : open ? '' : ' · KİLİTLİ'}</div><h3>${esc(LT(p.title))}</h3><p class="sub" style="margin:4px 0 0;font-size:13px">${esc(LT(p.story))}</p></div></button>`); if (d) b.classList.add('done');
       b.addEventListener('click', () => { if (!open) return toast('Projeyi açmak için seviyenin derslerini bitir.'); startProject(u, p); });
       w.appendChild(b);
     });
@@ -1790,7 +1911,7 @@
       w.appendChild(h(`<div class="world-head"><span class="wh-av" style="background:${wd.color}">${UI.host(wd, 44)}</span><div><b>${esc(LT(wd.title))}</b><small>${esc(LT(wd.place))} · ${esc(LT(wd.people))}</small></div></div>`));
       list.forEach(lab => {
         const n = (S.labs[lab.id] || []).length; const tx = labText(lab);
-        const b = h(`<button class="lab-card" style="--c:${lab.color}" type="button"><div class="lab-ico">${UI.LAB_ICON[lab.id] || ({ Kolay: IC.compass, Orta: IC.eye, Zor: IC.key, Uzman: IC.crown })[lab.level] || IC.flag}</div><div style="flex:1"><div class="lv">${esc(levelT(lab.level))} · ${lab.points} puan · ${lab.tasks.length} görev${n === lab.tasks.length ? ' · TAMAMLANDI' : n ? ` · ${n}/${lab.tasks.length}` : ''}</div><h3>${esc(tx.title)}</h3><div class="prog"><i style="width:${n / lab.tasks.length * 100}%"></i></div></div></button>`);
+        const b = h(`<button class="lab-card" style="--c:${lab.color}" type="button"><div class="lab-ico">${UI.LAB_ICON[lab.id] || ({ Kolay: IC.compass, Orta: IC.eye, Zor: IC.key, Uzman: IC.crown })[lab.level] || IC.flag}</div><div style="flex:1"><div class="lv">${esc(levelT(lab.level))} · ${lab.points} puan · ${lab.tasks.length} görev${n === lab.tasks.length ? ' · TAMAMLANDI' : n ? ` · ${n}/${lab.tasks.length}` : ''}</div><h3>${esc(tx.title)}</h3><div class="prog"><i style="width:${n / lab.tasks.length * 100}%"></i></div></div></button>`); if (n === lab.tasks.length) b.classList.add('done');
         b.addEventListener('click', () => openLab(lab)); w.appendChild(b);
       });
     });
@@ -2098,17 +2219,17 @@
     const tr = curTrack(); const lang = tr.lang; const key = 'pg_' + lang;
     if (lang === 'robot') return robotPlayground(v, tr);
     S.pg = S.pg || {};
-    const w = h(`<div class="wrap"><div class="kicker">${esc(tr.name)}</div><div class="h1">${CON(lang) ? esc(tr.name) + ' ' + I18('konsolu') : 'Canlı atölye'}</div><p class="sub">${CON(lang) ? 'Kodunu yaz ve çalıştır. Program girdi isterse küçük bir pencere açılır. Kodun cihazında çalışır.' : 'Yazdıkça önizleme güncellenir. Kodun yalnızca bu cihazda, yalıtılmış bir pencerede çalışır.'}</p>
+    const w = h(`<div class="wrap"><div class="kicker">${esc(tr.name)}</div><div class="h1">${CON(lang) ? esc(tr.name) + ' ' + I18('konsolu') : 'Canlı atölye'}</div><p class="sub">${CON(lang) ? 'Kodunu yaz ve çalıştır. Program girdi isterse küçük bir pencere açılır. Kodun cihazında çalışır.' : 'Önizle’ye dokununca sayfan tarayıcı penceresinde açılır. Kodun yalnızca bu cihazda, yalıtılmış bir pencerede çalışır.'}</p>
       ${lang === 'css' ? `<details class="html-ref"><summary>${esc(I18('HTML işaretlemesini göster'))}</summary><pre class="codeblock" style="margin-top:0">${UI.hlLang(PG_HTML.replace(/></g, '>\n<'), 'html')}</pre></details>` : ''}
       <div class="eh"></div><div class="ed-tools"><button class="btn small sig run" type="button">${IC.play} ${CON(lang) ? 'Çalıştır' : 'Önizle'}</button><button class="btn small ghost cp" type="button">${IC.copy} Kopyala</button><button class="btn small ghost rs" type="button">${IC.reset} Örneğe dön</button></div>
-      ${CON(lang) ? `<div class="out"></div>` : `<div class="preview-wrap"><div class="preview-bar"><i></i><i></i><i></i><span>${esc(I18('Canlı önizleme'))}</span></div><iframe class="preview tall" title="Önizleme"></iframe></div>`}</div>`);
+      ${CON(lang) ? `<div class="out"></div>` : ''}</div>`);
     v.appendChild(w);
     let t = null;
-    const pvUpdate = () => { if (CON(lang)) return; clearTimeout(t); t = setTimeout(() => CODE.preview($('iframe', w), lang, ed.get(), PG_HTML), 250); };
+    const pvUpdate = () => { };
     const ed = editor($('.eh', w), S.pg[key] || PG_START[lang], { lang, min: 220, onChange: (val) => { S.pg[key] = val; clearTimeout(w._sv); w._sv = setTimeout(save, 800); pvUpdate(); }, onRun: () => run() });
     const run = async () => {
       S.codeRuns = (S.codeRuns || 0) + 1; quest('runs', 1); save();
-      if (!CON(lang)) { CODE.preview($('iframe', w), lang, ed.get(), PG_HTML); return; }
+      if (!CON(lang)) { browserWin(lang, () => ed.get(), lang === 'css' ? '<title>QuaTro Kafe</title>' + PG_HTML : PG_HTML); return; }
       const rb = $('.run', w); if (rb.disabled) return; rb.disabled = true;
       try { await runLive(lang, ed.get(), $('.out', w)); } finally { rb.disabled = false; }
     };
@@ -2303,10 +2424,11 @@
       });
       if (!shown) body.appendChild(h(`<div class="card empty"><p class="sub" style="margin:0">${esc(I18('Bu filtrede rozet yok.'))}</p></div>`));
     };
-    const lockMsg = (key) => { const bd = badges().find(x => x[0] === RW_BY[key]); toast(`${IC.lock} ${esc(I18(RW_BY[key]))}: ${bd ? esc(I18(bd[1])) : ''}`); };
+    const lockMsg = (key) => { if (CHIP_COS[key] && !RW_BY[key]) return cosBuy(key, render); const bd = badges().find(x => x[0] === RW_BY[key]); toast(`${IC.lock} ${esc(I18(RW_BY[key]))}: ${bd ? esc(I18(bd[1])) : ''}`); };
+    const lockLbl = (key) => CHIP_COS[key] && !RW_BY[key] ? IC.chip + ' ' + CHIP_COS[key] : IC.lock + ' ' + esc(I18(RW_BY[key]));
     const renderRewards = () => {
       const B = badges(); const all = Object.keys(RW_BY); const own = all.filter(rwOwned).length;
-      body.appendChild(h(`<div class="card ach-top"><div class="ring" style="--p:${Math.round(own / all.length * 100)}"><b>${own}</b></div><div style="flex:1"><b class="big">${own}<small>/${all.length}</small></b><p class="sub" style="margin:2px 0 0">${esc(I18('ödül açtın. Her ödül bir başarımla açılır; çiple alınmaz.'))}</p></div></div>`));
+      body.appendChild(h(`<div class="card ach-top"><div class="ring" style="--p:${Math.round(own / all.length * 100)}"><b>${own}</b></div><div style="flex:1"><b class="big">${own}<small>/${all.length}</small></b><p class="sub" style="margin:2px 0 0">${esc(I18('ödül açtın. Başarım ödülleri çiple alınmaz; çip simgeli olanlar çip dükkânında satılır.'))}</p></div></div>`));
       const sec = (title, sub) => body.appendChild(h(`<div class="sec-title">${esc(I18(title))}${sub ? ` <span class="mute" style="font:600 13px var(--mono)">${sub}</span>` : ''}</div>`));
       const cnt = (pre, list) => `${list.filter(([id]) => id === 'none' || rwOwned(pre + ':' + id)).length}/${list.length}`;
       // Uygulama temaları
@@ -2315,7 +2437,7 @@
       SKINS.forEach(([id, nm, c]) => {
         const key = 'skin:' + id, ok = id === 'none' || rwOwned(key), on = cur === id;
         const pal = c || { bg: '#0c0d12', card: '#161922', pri: ACCENTS[P.set.accent || 0][0], sig: '#5ef2ff' };
-        const b = h(`<button class="pbg-it ${on ? 'on' : ''} ${ok ? '' : 'lk'}" type="button"><span class="skin-sw" style="background:${pal.bg}"><i style="background:${pal.card}"></i><i style="background:${pal.pri}"></i><i style="background:${pal.sig}"></i></span><b>${esc(I18(nm))}</b><small>${ok ? (on ? esc(I18('Kullanılıyor')) : esc(I18('Seç'))) : IC.lock + ' ' + esc(I18(RW_BY[key]))}</small></button>`);
+        const b = h(`<button class="pbg-it ${on ? 'on' : ''} ${ok ? '' : 'lk'}" type="button"><span class="skin-sw" style="background:${pal.bg}"><i style="background:${pal.card}"></i><i style="background:${pal.pri}"></i><i style="background:${pal.sig}"></i></span><b>${esc(I18(nm))}</b><small>${ok ? (on ? esc(I18('Kullanılıyor')) : esc(I18('Seç'))) : lockLbl(key)}</small></button>`);
         b.addEventListener('click', () => { if (!ok) return lockMsg(key); P.set.skin = id; saveAcc(); applySettings(); sndTap(); render(); });
         sg.appendChild(b);
       });
@@ -2326,7 +2448,7 @@
       const bg = h('<div class="pbg-grid"></div>');
       PBG.forEach(([id, nm]) => {
         const key = 'bg:' + id, ok = rwOwned(key), on = (S.pbg || 'none') === id;
-        const b = h(`<button class="pbg-it ${on ? 'on' : ''} ${ok ? '' : 'lk'}" type="button"><span class="pbg-sw pbg-${id}"></span><b>${esc(I18(nm))}</b><small>${ok ? (on ? esc(I18('Kullanılıyor')) : esc(I18('Seç'))) : IC.lock + ' ' + esc(I18(RW_BY[key]))}</small></button>`);
+        const b = h(`<button class="pbg-it ${on ? 'on' : ''} ${ok ? '' : 'lk'}" type="button"><span class="pbg-sw pbg-${id}"></span><b>${esc(I18(nm))}</b><small>${ok ? (on ? esc(I18('Kullanılıyor')) : esc(I18('Seç'))) : lockLbl(key)}</small></button>`);
         b.addEventListener('click', () => { if (!ok) return lockMsg(key); S.pbg = id; save(); sndTap(); render(); });
         bg.appendChild(b);
       });
@@ -2336,7 +2458,7 @@
       const fg = h('<div class="frame-grid"></div>');
       FRAMES.forEach(([id, nm]) => {
         const key = 'frame:' + id, ok = rwOwned(key), on = (S.frame || 'none') === id;
-        const b = h(`<button class="frame-it ${on ? 'on' : ''} ${ok ? '' : 'lk'}" type="button"><span class="pfr fr-${id}">${UI.avatar(P.avatar, 52)}</span><b>${esc(I18(nm))}</b><small>${ok ? (on ? esc(I18('Kullanılıyor')) : esc(I18('Seç'))) : IC.lock + ' ' + esc(I18(RW_BY[key]))}</small></button>`);
+        const b = h(`<button class="frame-it ${on ? 'on' : ''} ${ok ? '' : 'lk'}" type="button"><span class="pfr fr-${id}">${UI.avatar(P.avatar, 52)}</span><b>${esc(I18(nm))}</b><small>${ok ? (on ? esc(I18('Kullanılıyor')) : esc(I18('Seç'))) : lockLbl(key)}</small></button>`);
         b.addEventListener('click', () => { if (!ok) return lockMsg(key); S.frame = id; save(); sndTap(); render(); });
         fg.appendChild(b);
       });
@@ -2346,7 +2468,7 @@
       const tg = h('<div class="title-list"></div>');
       TITLES.forEach(([id, nm]) => {
         const key = 'title:' + id, ok = rwOwned(key), on = (S.title || 'none') === id;
-        const b = h(`<button class="title-it ${on ? 'on' : ''} ${ok ? '' : 'lk'}" type="button"><span>${id === 'none' ? '—' : IC.crown}</span><b>${esc(I18(nm))}</b><small>${ok ? (on ? esc(I18('Kullanılıyor')) : esc(I18('Seç'))) : IC.lock + ' ' + esc(I18(RW_BY[key]))}</small></button>`);
+        const b = h(`<button class="title-it ${on ? 'on' : ''} ${ok ? '' : 'lk'}" type="button"><span>${id === 'none' ? '—' : IC.crown}</span><b>${esc(I18(nm))}</b><small>${ok ? (on ? esc(I18('Kullanılıyor')) : esc(I18('Seç'))) : lockLbl(key)}</small></button>`);
         b.addEventListener('click', () => { if (!ok) return lockMsg(key); S.title = id; save(); sndTap(); render(); });
         tg.appendChild(b);
       });
@@ -2646,7 +2768,7 @@
   // Sesli okuma (Dinle) şimdilik kapalı; ElevenLabs sesleri eklenince true yapılacak
   var TTS_ON = false;
   window.APP = {
-    get S() { return S; }, get P() { return P; }, h, $, $$, esc, IC, sheet, page, toast, go, VIEWS, save, saveAcc, addGems, celebrate, confirmSheet, sndOk, sndBad, sndTap, sndWin,
+    get S() { return S; }, get P() { return P; }, shop, isTester, browserWin, RICH: (x) => RICH(x), CHIP_COS, h, $, $$, esc, IC, sheet, page, toast, go, VIEWS, save, saveAcc, addGems, celebrate, confirmSheet, sndOk, sndBad, sndTap, sndWin,
     levelInfo, rank, daysAgo, closeTop, closeAll, renderTop, streakNow, get tab() { return tab; }, LT: (x) => LT(x), I18, TRACK, TRACK_IDS, quatro, welcome, onboarding, myTracks, tracksSheet, logout, userMsg, badName, requireAccount, forgetAccount, isGuest, openLab, startLesson, badges, awards, achPage, get RW() { return RW; }, SKINS, FRAMES, TITLES, PBG
   };
   // Yeni sürüm hazır olunca sor; ders ortasında kendiliğinden yenilenmez

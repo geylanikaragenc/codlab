@@ -54,7 +54,7 @@
   const SC = '#ffc940';
   lab({ id: 'okul-ilkgun', world: 'school', level: 'Kolay', points: 50, color: SC,
     title: T('Okula Hoş Geldin', 'Welcome to School', 'Willkommen in der Schule'),
-    story: T('Kordon Koleji’nin yeni bilgi işlem stajyerisin. Selin Hoca ilk gününde okulu sayılarla tanımanı istiyor.', 'You are the new IT intern at Kordon College. On your first day, Ms Selin wants you to get to know the school through numbers.', 'Du bist der neue IT-Praktikant am Kordon-Kolleg. An deinem ersten Tag möchte Frau Selin, dass du die Schule über Zahlen kennenlernst.'),
+    story: T('QuaTro Koleji’nin yeni bilgi işlem stajyerisin. Selin Hoca ilk gününde okulu sayılarla tanımanı istiyor.', 'You are the new IT intern at QuaTro College. On your first day, Ms Selin wants you to get to know the school through numbers.', 'Du bist der neue IT-Praktikant am QuaTro-Kolleg. An deinem ersten Tag möchte Frau Selin, dass du die Schule über Zahlen kennenlernst.'),
     tasks: [
       [T('Okulda kaç öğrenci var?', 'How many students are there?', 'Wie viele Schüler gibt es?'), 'select count(*) from students', 'count(*)'],
       [T('Kaç şube (sınıf) var?', 'How many classes are there?', 'Wie viele Klassen gibt es?'), 'select count(*) from classes', 'classes'],
