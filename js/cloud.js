@@ -34,6 +34,8 @@
   };
   C.signOut = async function () { try { const c = clientFor(); if (c) await c.auth.signOut(); } catch (e) { } C.user = null; try { localStorage.removeItem('CodLab_auth'); } catch (e) { } };
   C.provider = () => (C.user && C.user.app_metadata && C.user.app_metadata.provider) || 'email';
+  // Oturum sunucuda geçersiz: kullanıcı silinmiş, profil oluşturulamıyor (yabancı anahtar) ya da JWT reddedildi
+  C.sessionGone = (e) => /profile missing|User from sub claim|user_not_found|JWT|violates foreign key|23503/i.test(((e && (e.message || e.code)) || '') + ' ' + ((e && e.code) || ''));
   C.errText = function (e) {
     const m = (e && (e.message || e.error_description || e.msg)) || String(e || '');
     if (/Failed to fetch|NetworkError|Load failed|fetch failed|ERR_/i.test(m)) return T('Sunucuya bağlanılamadı. İnternet bağlantını kontrol et.');
@@ -233,7 +235,10 @@
       await C.loadBlocks();
       if (leagueTab === 'league') {
         await C.flushXp();
-        const { data, error } = await C.client.rpc('league_standings'); if (error) throw error;
+        let { data, error } = await C.client.rpc('league_standings');
+        // Sunucuda profil satırı yoksa (ör. kayıt yarım kaldıysa) bir kez oluşturup tekrar dene
+        if (error && /profile missing/i.test(error.message || '')) { try { await ensureProfile(); ({ data, error } = await C.client.rpc('league_standings')); } catch (e2) { error = e2; } }
+        if (error) throw error;
         const me = data.find(x => x.is_me) || data[0]; const tier = TIERS[(me && me.tier) || 0]; const size = data.length;
         body.innerHTML = `<div class="lg-head" style="--c:${tier[1]}"><div class="lg-badge">${IC.trophy}</div><div><b>${esc(T(tier[0] + ' Ligi'))}</b><small>Hafta bitimine ${countdown()} · ${size} kişi</small></div></div>
           <div class="lg-list">${data.map((r, i) => { const zone = i < 7 && r.xp > 0 && r.tier < 5 ? 'up' : (size >= 10 && i >= size - 5 && r.tier > 0) ? 'down' : ''; return `${i === 7 ? '<div class="lg-sep up">Yükselme hattı</div>' : ''}${size >= 10 && i === size - 5 ? '<div class="lg-sep down">Düşme hattı</div>' : ''}${C.isBlocked(r.user_id) ? `<div class="lg-row ${zone}" style="cursor:default;opacity:.6"><span class="pos">${r.pos}</span>${UI.avatar(UI.defaultAvatar(), 40)}<span class="nm"><b>${esc(T('Engellenen kullanıcı'))}</b><small>&nbsp;</small></span><span class="xp">${r.xp} XP</span></div>` : `<button class="lg-row ${r.is_me ? 'me' : ''} ${zone}" data-u="${esc(r.username)}" data-id="${esc(r.user_id)}" type="button"><span class="pos">${r.pos}</span>${UI.avatar(r.avatar, 40)}<span class="nm"><b>${esc(r.display_name)}</b><small>@${esc(r.username)}</small></span><span class="xp">${r.xp} XP</span></button>`}`; }).join('')}</div>
@@ -262,12 +267,16 @@
       }
       const AP = A().P;
       if (leagueTab !== 'league' && AP && AP.set && !AP.set.safetyOk) {
-        // Google Play: sosyal özelliklerden önce internette güvenlik hatırlatması
-        const sc = h(`<div class="card safety"><b>${IC.shield || ''} İnternette güvende kal</b><ul><li>Gerçek adını, okulunu, adresini ya da telefonunu kimseyle paylaşma.</li><li>${esc(T('Seni rahatsız eden birini profilinden engelle ya da bildir.'))}</li><li>CodLab'da mesajlaşma yoktur; seni başka bir uygulamaya çağıran olursa bir büyüğüne söyle.</li></ul><button class="btn small ok-safe" type="button">Anladım</button></div>`);
-        body.prepend(sc); $('.ok-safe', sc).addEventListener('click', () => { AP.set.safetyOk = true; A().save(); sc.remove(); });
+        // Google Play: sosyal özelliklerden önce internette güvenlik hatırlatması (küçük açılır pencere, bir kez)
+        const sc = h(`<div class="safe-pop"><div class="sp-ic">${IC.shield || ''}</div><h3>${esc(T('İnternette güvende kal'))}</h3><ul><li>${esc(T('Gerçek adını, okulunu, adresini ya da telefonunu kimseyle paylaşma.'))}</li><li>${esc(T('Seni rahatsız eden birini profilinden engelle ya da bildir.'))}</li><li>${esc(T("CodLab'da mesajlaşma yoktur; seni başka bir uygulamaya çağıran olursa bir büyüğüne söyle."))}</li></ul><button class="btn block ok-safe" type="button">${esc(T('Anladım'))}</button></div>`);
+        const sp = A().sheet(sc); $('.ok-safe', sc).addEventListener('click', () => { AP.set.safetyOk = true; A().save(); sp.close(); });
       }
       body.addEventListener('click', (e) => { const b = e.target.closest('.lg-row'); if (b && b.dataset.u) C.profileSheet(b.dataset.u, b.dataset.id); });
-    } catch (e) { body.innerHTML = `<div class="card empty">${UI.mascot('sad', 80)}<p class="sub">${esc(C.errText(e))}</p><button class="btn small ghost rt" type="button">Tekrar dene</button></div>`; $('.rt', body).addEventListener('click', () => A().go('league')); }
+    } catch (e) {
+      // Hesap sunucuda yoksa (silinmiş ya da oturum geçersiz) teknik mesaj yerine yeniden giriş öner
+      if (C.sessionGone(e)) { body.innerHTML = `<div class="card empty">${UI.mascot('think', 80)}<h3>${esc(T('Oturumun sona erdi'))}</h3><p class="sub">${esc(T('Lige katılmak için hesabına yeniden giriş yap. İlerlemen bu cihazda duruyor.'))}</p><button class="btn small rt" type="button">${esc(T('Yeniden giriş yap'))}</button></div>`; $('.rt', body).addEventListener('click', () => A().logout()); return; }
+      body.innerHTML = `<div class="card empty">${UI.mascot('sad', 80)}<p class="sub">${esc(C.errText(e))}</p><button class="btn small ghost rt" type="button">Tekrar dene</button></div>`; $('.rt', body).addEventListener('click', () => A().go('league'));
+    }
   };
   C.profileSheet = async function (username, id) {
     const { h, $, esc } = A();

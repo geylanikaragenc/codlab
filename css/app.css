@@ -1148,3 +1148,34 @@ code.qopt { display: block; white-space: pre-wrap; font-size: 13px; background: 
 .faq[open] summary::after { content: '–'; }
 .faq[open] summary { margin-bottom: 8px; }
 .faqb { width: 100%; margin-top: 6px; }
+
+/* İnternette güvenlik notu: küçük açılır pencere */
+.safe-pop { text-align: center; }
+.safe-pop .sp-ic { width: 56px; height: 56px; margin: 2px auto 8px; border-radius: 16px; display: grid; place-items: center; color: var(--good); background: color-mix(in srgb, var(--good) 14%, transparent); }
+.safe-pop .sp-ic svg { width: 30px; height: 30px; }
+.safe-pop h3 { margin: 0 0 8px; font-size: 18px; }
+.safe-pop ul { text-align: left; margin: 0 0 14px; padding-left: 18px; font-size: 14px; line-height: 1.5; color: var(--ink2, inherit); }
+.safe-pop li { margin: 4px 0; }
+
+/* VIP: tema/arka plan/çerçeve/rozet ve Market'teki örnek VIP profili */
+.vip-chip { display: inline-flex; align-items: center; gap: 3px; vertical-align: middle; font: 800 11px var(--sans); letter-spacing: .06em; color: #1b1406; background: linear-gradient(135deg, #ffe08a, #e8b84a 50%, #c98f1f); padding: 3px 7px 3px 5px; border-radius: 999px; box-shadow: 0 0 12px #e8b84a55; }
+.vip-chip svg { width: 12px; height: 12px; }
+.pbg-vip { background: radial-gradient(90% 120% at 100% 0%, #e8b84a33, transparent 55%), radial-gradient(70% 90% at 0% 100%, #c98f1f22, transparent 60%), linear-gradient(160deg, #19140c, #0b0906) !important; border-color: #6b5220 !important; }
+.pbg-vip .pbg-fx { background: linear-gradient(115deg, transparent 30%, #fff1c133 45%, transparent 60%) 0 0 / 250% 100%; animation: vip-shine 4.5s ease-in-out infinite; }
+@keyframes vip-shine { 0% { background-position: 120% 0; } 60%, 100% { background-position: -60% 0; } }
+.rm .pbg-vip .pbg-fx { animation: none; }
+.fr-vip { --fc: #e8b84a; }
+.pav-wrap.fr-vip .pav3, .pfr.fr-vip { box-shadow: 0 0 0 3px #e8b84a, 0 0 0 6px #fff1c144, 0 0 0 8px #c98f1f66, 0 0 24px #e8b84a77; border-radius: 22px; }
+.pfr.fr-vip { display: inline-block; }
+.vip-demo { margin: 4px 0 12px; }
+.vip-demo .vd-lbl { font: 700 11px var(--mono, var(--sans)); letter-spacing: .12em; text-transform: uppercase; color: #e8b84a; margin-bottom: 8px; }
+.vip-demo .vd-card { padding: 14px; gap: 12px 14px; }
+.vip-demo .vd-card h2 { font-size: 18px; margin: 0; color: #fff6dc; }
+.vip-demo .vd-card .mute { color: #cdbb8f; }
+.vip-demo .vd-card .ptitle { color: #e8b84a; margin-top: 4px; }
+.vip-demo .vd-av { border-radius: 22px; line-height: 0; }
+.vip-demo .vd-items { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.vip-demo .vd-items span { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink2, var(--mute)); }
+.vip-demo .vd-sw { width: 26px; height: 26px; border-radius: 8px; flex: none; display: grid; place-items: center; border: 1px solid #6b5220; }
+.vip-demo .vd-fr { background: transparent; box-shadow: inset 0 0 0 3px #e8b84a, 0 0 10px #e8b84a66; }
+.vip-demo .vd-badge { background: linear-gradient(135deg, #ffe08a, #c98f1f); color: #1b1406; } .vip-demo .vd-badge svg { width: 14px; height: 14px; }

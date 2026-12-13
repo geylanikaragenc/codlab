@@ -508,8 +508,16 @@
     let tab = tab0 || 0; const body = $('.mkt-body', w);
     const premium = () => {
       if (isTester()) body.appendChild(h(`<div class="card mkt-active">${IC.shield}<span>${esc(I18('Test hesabı: tüm dersler, lablar, ödüller ve VIP ayrıcalıkları açık; enerji ve çip sınırsız.'))}</span></div>`));
+      // Örnek VIP profili: VIP teması, altın arka plan, VIP çerçevesi, unvan ve rozet bir arada
+      const vs = (SKINS.find(x => x[0] === 'vip') || [])[2] || {};
+      const demo = h(`<div class="vip-demo" style="--vp:${vs.pri};--vbg:${vs.bg};--vcard:${vs.card};--vline:${vs.line};--vsig:${vs.sig}">
+        <div class="vd-lbl">${esc(I18('Örnek VIP profili'))}</div>
+        <div class="pcard pbg-vip vd-card"><i class="pbg-fx" aria-hidden="true"></i><span class="pfr fr-vip vd-av">${UI.avatar(P.avatar, 68)}</span>
+          <div class="pinfo"><h2>${esc(P.name || 'Ece')} <span class="vip-chip">${IC.crown}VIP</span></h2><div class="mute">@${esc(P.username || 'ece_kod')}</div><div class="ptitle">${IC.crown}${esc(I18('CodLab VIP'))}</div></div></div>
+        <div class="vd-items"><span><i class="vd-sw" style="background:linear-gradient(135deg,${vs.bg},${vs.card} 55%,${vs.pri})"></i>${esc(I18('VIP altın gece teması'))}</span><span><i class="vd-sw pbg-vip"></i>${esc(I18('VIP altın arka plan'))}</span><span><i class="vd-sw vd-fr"></i>${esc(I18('VIP çerçevesi'))}</span><span><i class="vd-sw vd-badge">${IC.crown}</i>${esc(I18('VIP rozeti ve unvanı'))}</span></div></div>`);
       body.appendChild(h(`<div class="card mkt-vip"><div class="mkt-vh">${IC.crown}<div><b>CodLab VIP</b><small>${esc(I18('Öğrenmeyi hızlandıran ayrıcalıklar'))}</small></div></div>
         <ul>${VIP_PERKS.map(x => `<li>${IC.check}${esc(I18(x))}</li>`).join('')}</ul><div class="mkt-plans"></div></div>`));
+      { const vc = body.lastElementChild; vc.insertBefore(demo, $('.mkt-plans', vc)); }
       PREMIUM.filter(p => p.kind === 'vip').forEach(p => {
         const b = h(`<button type="button" class="mkt-plan">${p.tag ? `<em>${esc(I18(p.tag))}</em>` : ''}<b>${esc(I18(p.per === 'ay' ? 'Aylık' : 'Yıllık'))}</b><span>${esc(p.price)}</span><small>/ ${esc(I18(p.per))}</small></button>`);
         b.addEventListener('click', () => premiumInfo(p.name)); $('.mkt-plans', body).appendChild(b);
@@ -607,7 +615,7 @@
      Bunlar çiple alınmaz; her biri belirli bir başarımla açılır (RW: rozet adı → ödül anahtarları). */
   const PBG = [['none', 'Varsayılan'], ['xmas', 'Noel'], ['newyear', 'Yeni yıl'], ['halloween', 'Cadılar'], ['night', 'Gece kuşu'], ['sunrise', 'Gün doğumu'], ['matrix', 'Matrix'], ['space', 'Uzay'], ['ocean', 'Okyanus'], ['gold', 'Altın'],
     ['aurora', 'Kutup ışıkları'], ['sakura', 'Sakura'], ['lava', 'Lav'], ['forest', 'Orman'], ['circuit', 'Devre kartı'], ['galaxy', 'Galaksi'], ['desert', 'Çöl'], ['ice', 'Buzul'], ['neon', 'Neon'], ['rainbow', 'Gökkuşağı'],
-    ['waves', 'Dalgalar'], ['grid', 'Izgara'], ['stars', 'Yıldızlı gece'], ['dusk', 'Alacakaranlık'], ['candyb', 'Pamuk şeker']];
+    ['waves', 'Dalgalar'], ['grid', 'Izgara'], ['stars', 'Yıldızlı gece'], ['dusk', 'Alacakaranlık'], ['candyb', 'Pamuk şeker'], ['vip', 'VIP altın']];
   // Uygulama temaları: koyu modda bütün yüzeyleri, aydınlık modda vurgu rengini değiştirir
   const SKINS = [['none', 'Gece atölyesi'],
     ['ocean', 'Okyanus', { pri: '#0ea5c6', pri2: '#0b7f99', sig: '#7dd3fc', bg: '#071419', bg2: '#0a1a21', card: '#0e222b', card2: '#132c37', line: '#1c3a47', line2: '#25495a' }],
@@ -621,11 +629,12 @@
     ['mint', 'Nane', { pri: '#2dd4bf', pri2: '#0f9f8f', sig: '#a7f3d0', bg: '#061311', bg2: '#081917', card: '#0d211e', card2: '#122a26', line: '#1b3c36', line2: '#244b44' }],
     ['coffee', 'Kahve', { pri: '#c08552', pri2: '#94603a', sig: '#f3d9b1', bg: '#110c09', bg2: '#16100c', card: '#1e1611', card2: '#261c16', line: '#3a2b21', line2: '#48362a' }],
     ['berry', 'Böğürtlen', { pri: '#a855f7', pri2: '#7e22ce', sig: '#f0abfc', bg: '#0f0716', bg2: '#140a1d', card: '#1b0f27', card2: '#231431', line: '#341f48', line2: '#422a5b' }],
-    ['steel', 'Çelik', { pri: '#94a3b8', pri2: '#64748b', sig: '#e2e8f0', bg: '#0a0c10', bg2: '#0d1015', card: '#13171e', card2: '#191e27', line: '#262d39', line2: '#323b4a' }]];
-  const FRAMES = [['none', 'Çerçevesiz'], ['bronze', 'Bronz'], ['silver', 'Gümüş'], ['gold', 'Altın'], ['diamond', 'Elmas'], ['neon', 'Neon'], ['fire', 'Alev'], ['rainbow', 'Gökkuşağı'], ['circuit', 'Devre'], ['mint', 'Nane'], ['violet', 'Mor ışık'], ['pixel', 'Piksel'], ['sun', 'Güneş']];
+    ['steel', 'Çelik', { pri: '#94a3b8', pri2: '#64748b', sig: '#e2e8f0', bg: '#0a0c10', bg2: '#0d1015', card: '#13171e', card2: '#191e27', line: '#262d39', line2: '#323b4a' }],
+    ['vip', 'VIP altın gece', { pri: '#e8b84a', pri2: '#b8862a', sig: '#fff1c1', bg: '#0b0906', bg2: '#110d08', card: '#19140c', card2: '#211a10', line: '#3a2e18', line2: '#4a3a1e' }]];
+  const FRAMES = [['none', 'Çerçevesiz'], ['bronze', 'Bronz'], ['silver', 'Gümüş'], ['gold', 'Altın'], ['diamond', 'Elmas'], ['neon', 'Neon'], ['fire', 'Alev'], ['rainbow', 'Gökkuşağı'], ['circuit', 'Devre'], ['mint', 'Nane'], ['violet', 'Mor ışık'], ['pixel', 'Piksel'], ['sun', 'Güneş'], ['vip', 'VIP']];
   const TITLES = [['none', 'Unvan yok'], ['sorgu', 'Sorgu ustası'], ['web', 'Web mimarı'], ['stil', 'Stil gurusu'], ['js', 'Script büyücüsü'], ['py', 'Pythonist'], ['cs', 'C# ustası'], ['robot', 'Robot terbiyecisi'],
     ['seri', 'Seri canavarı'], ['lab', 'Lab dedektifi'], ['gece', 'Gece kodcusu'], ['hata', 'Hata avcısı'], ['kombo', 'Kombo kralı'], ['efsane', 'CodLab efsanesi'],
-    ['merak', 'Meraklı kodcu'], ['hizli', 'Hızlı parmaklar'], ['kahve', 'Kahve ve kod'], ['mimar', 'Küçük mimar'], ['bug', 'Böcek avcısı']];
+    ['merak', 'Meraklı kodcu'], ['hizli', 'Hızlı parmaklar'], ['kahve', 'Kahve ve kod'], ['mimar', 'Küçük mimar'], ['bug', 'Böcek avcısı'], ['vip', 'CodLab VIP']];
   const RW = {
     // robot parçaları
     'Yılbaşı gecesi': ['bg:xmas', 'hat:santa'], 'Yeni yıl': ['bg:newyear', 'hat:party'], 'Cadılar bayramı': ['bg:halloween', 'hat:wizard'], 'Kış ruhu': ['extra:scarf', 'bg:ice'],
@@ -645,7 +654,10 @@
   // Çip dükkânında satılan kozmetikler (başarımla açılanlardan ayrı); alınınca S.unlock'a yazılır
   const CHIP_COS = { 'skin:mint': 250, 'skin:coffee': 250, 'skin:berry': 300, 'skin:steel': 200, 'bg:waves': 150, 'bg:grid': 120, 'bg:stars': 180, 'bg:dusk': 150, 'bg:candyb': 160,
     'frame:mint': 120, 'frame:violet': 160, 'frame:pixel': 140, 'frame:sun': 180, 'title:merak': 60, 'title:hizli': 90, 'title:kahve': 80, 'title:mimar': 120, 'title:bug': 100 };
-  const rwOwned = (key) => isTester() || ((!RW_BY[key] || badgeOn(RW_BY[key])) && (!CHIP_COS[key] || (S.unlock || []).includes(key)));
+  // VIP üyelere özel görünüm: tema, profil arka planı, çerçeve ve unvan (Play Faturalandırma ile VIP alınca açılır)
+  const VIP_COS = new Set(['skin:vip', 'bg:vip', 'frame:vip', 'title:vip']);
+  const isVip = () => isTester() || (S.vipUntil || 0) > Date.now();
+  const rwOwned = (key) => isTester() || (VIP_COS.has(key) ? isVip() : ((!RW_BY[key] || badgeOn(RW_BY[key])) && (!CHIP_COS[key] || (S.unlock || []).includes(key))));
   function cosBuy(key, done) {
     const price = CHIP_COS[key]; if (!price || (S.unlock || []).includes(key)) return;
     const [k, id] = key.split(':'); const L0 = { skin: SKINS, bg: PBG, frame: FRAMES, title: TITLES }[k] || []; const nm = I18((L0.find(x => x[0] === id) || [, id])[1]);
@@ -2424,8 +2436,8 @@
       });
       if (!shown) body.appendChild(h(`<div class="card empty"><p class="sub" style="margin:0">${esc(I18('Bu filtrede rozet yok.'))}</p></div>`));
     };
-    const lockMsg = (key) => { if (CHIP_COS[key] && !RW_BY[key]) return cosBuy(key, render); const bd = badges().find(x => x[0] === RW_BY[key]); toast(`${IC.lock} ${esc(I18(RW_BY[key]))}: ${bd ? esc(I18(bd[1])) : ''}`); };
-    const lockLbl = (key) => CHIP_COS[key] && !RW_BY[key] ? IC.chip + ' ' + CHIP_COS[key] : IC.lock + ' ' + esc(I18(RW_BY[key]));
+    const lockMsg = (key) => { if (VIP_COS.has(key)) { toast(`${IC.crown} ${esc(I18('VIP üyelere özel'))}`); return shop(0); } if (CHIP_COS[key] && !RW_BY[key]) return cosBuy(key, render); const bd = badges().find(x => x[0] === RW_BY[key]); toast(`${IC.lock} ${esc(I18(RW_BY[key]))}: ${bd ? esc(I18(bd[1])) : ''}`); };
+    const lockLbl = (key) => VIP_COS.has(key) ? IC.crown + ' VIP' : CHIP_COS[key] && !RW_BY[key] ? IC.chip + ' ' + CHIP_COS[key] : IC.lock + ' ' + esc(I18(RW_BY[key]));
     const renderRewards = () => {
       const B = badges(); const all = Object.keys(RW_BY); const own = all.filter(rwOwned).length;
       body.appendChild(h(`<div class="card ach-top"><div class="ring" style="--p:${Math.round(own / all.length * 100)}"><b>${own}</b></div><div style="flex:1"><b class="big">${own}<small>/${all.length}</small></b><p class="sub" style="margin:2px 0 0">${esc(I18('ödül açtın. Başarım ödülleri çiple alınmaz; çip simgeli olanlar çip dükkânında satılır.'))}</p></div></div>`));
@@ -2607,7 +2619,7 @@
     const cloudOn = !!(window.CLOUD && CLOUD.user);
     const w = h(`<div class="wrap">
       <div class="pcard pbg-${esc(S.pbg || 'none')}"><i class="pbg-fx" aria-hidden="true"></i><div class="pav-wrap fr-${esc(S.frame || 'none')}"><div class="pav3" title="Döndürmek için sürükle, el sallaması için dokun"></div><button class="pav-ed" type="button" aria-label="Avatarı düzenle">${IC.edit}</button></div>
-        <div class="pinfo"><h2>${esc(P.name)}</h2><div class="mute">@${esc(P.username)}</div>${S.title && S.title !== 'none' ? `<div class="ptitle">${IC.crown}${esc(I18((TITLES.find(x => x[0] === S.title) || [, ''])[1]))}</div>` : ''}<div class="tags"><span>${IC.calendar}${esc(joined)}</span><span>${isGuest() ? IC.shield + esc(I18('Misafir')) : cloudOn ? IC.cloud + esc(I18('Senkron açık')) : IC.cloud + esc(I18('Çevrimdışı'))}</span></div></div>
+        <div class="pinfo"><h2>${esc(P.name)}${isVip() ? ` <span class="vip-chip">${IC.crown}VIP</span>` : ''}</h2><div class="mute">@${esc(P.username)}</div>${S.title && S.title !== 'none' ? `<div class="ptitle">${IC.crown}${esc(I18((TITLES.find(x => x[0] === S.title) || [, ''])[1]))}</div>` : ''}<div class="tags"><span>${IC.calendar}${esc(joined)}</span><span>${isGuest() ? IC.shield + esc(I18('Misafir')) : cloudOn ? IC.cloud + esc(I18('Senkron açık')) : IC.cloud + esc(I18('Çevrimdışı'))}</span></div></div>
         <div class="lvbox"><div class="lvl-top"><b>Seviye ${L.lv} · ${esc(rank())}</b><span>${L.cur}/${L.need} XP</span></div><div class="q-bar big"><i style="width:${L.cur / L.need * 100}%"></i></div></div>
         <div class="pbtns"><button class="btn small ghost ed" type="button">${IC.edit} Düzenle</button><button class="btn small ghost sw" type="button">${IC.users} ${isGuest() ? 'Hesap oluştur' : 'Hesabım'}</button><button class="btn small ghost lgb" type="button">${IC.trophy} Lig</button><button class="btn small ghost rwb" type="button">${IC.crown} Ödüller</button><button class="btn small ghost mkb" type="button">${IC.crown} Market</button></div></div>
       <div class="track-xp">${myTracks().map(id => { const t = TRACK(id); return `<div style="--c:${t.color}"><b>${S.trackXp[id] || 0}</b><small>${esc(t.name)} XP</small></div>`; }).join('')}</div>
