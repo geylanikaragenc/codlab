@@ -832,7 +832,7 @@
   async function startGoogle() {
     if (!cloudOk()) return toast('Sunucuya bağlanılamadı. İnternet bağlantını kontrol et.');
     // Google yalnızca kayıtlı adrese geri döner: yayın adresi (github.io/CodLab) ve yerel test. Önizlemede 404'e düşmesin.
-    if (!/(^|\.)geylanikaragenc\.github\.io$|^localhost$|^127\.0\.0\.1$|(^|\.)quatrostudio\.com$/.test(location.hostname)) return toast(I18('Google ile giriş yalnızca uygulamanın yayın sürümünde çalışır. Bu önizlemede e-posta ya da misafir girişini kullan.'));
+    if (!/(^|\.)geylanikaragenc\.github\.io$|(^|\.)geylanikaragenc\.com$|^localhost$|^127\.0\.0\.1$|(^|\.)quatrostudios?\.com$/.test(location.hostname)) return toast(I18('Google ile giriş yalnızca uygulamanın yayın sürümünde çalışır. Bu önizlemede e-posta ya da misafir girişini kullan.'));
     try { localStorage.setItem('CodLab_oauth', JSON.stringify({ guest: isGuest(), at: Date.now() })); } catch (e) { }
     try { await CLOUD.signInGoogle(); } catch (e) { toast(CLOUD.errText(e)); }
   }
@@ -2728,7 +2728,7 @@
     javascript: ['“JavaScript ile Programlama”', 'Değişkenler · Kararlar · Döngüler · Diziler · Fonksiyonlar · Nesneler · Sınıflar · Hata yönetimi'],
     csharp: ['“C# ile Programlama”', 'Türler · Kararlar · Döngüler · Diziler · Metotlar · Koleksiyonlar · Sınıflar · Kalıtım · LINQ']
   };
-  const SITE = 'https://geylanikaragenc.github.io/CodLab/';
+  const SITE = 'https://geylanikaragenc.com/codlab/';
   // Sistem paylaşım menüsü; yoksa panoya kopyalar
   async function shareText(title, text, url) {
     try { if (navigator.share) { await navigator.share({ title, text, url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
